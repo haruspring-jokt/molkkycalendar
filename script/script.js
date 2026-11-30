@@ -19,6 +19,52 @@ $(function () {
 function commonPageSetting() {
     appendHeader();
     appendFooter();
+    renderCalendarNavigation();
+}
+
+/** カレンダー各ページの連結メニューを表示する。 */
+function renderCalendarNavigation() {
+    const root = getRelativePathToSiteRoot();
+    const items = [
+        { page: 'top', title: 'トップ', path: '' },
+        { page: 'official', title: '公式大会', path: 'official/' },
+        { page: 'circuit', title: 'サーキット大会', path: 'circuit/list/' },
+        { page: 'simple', title: 'シンプル表示', path: 'simple/' },
+        { page: 'recent', title: '新しいイベント', path: 'recent/' },
+        { page: 'video', title: '動画・ライブ', path: 'video/' }
+    ];
+
+    $('.jaja-calendar-navigation').each(function () {
+        const currentPage = $(this).data('current');
+        const visibleItems = currentPage === 'top'
+            ? items.filter(item => item.page === 'top' || item.page === 'simple')
+            : items;
+        $(this).html(visibleItems.map(item => {
+            const current = item.page === currentPage;
+            return `<a class="button is-size-65 has-text-link${current ? ' is-static' : ''}" href="${root}${item.path}"${current ? ' aria-current="page"' : ''}>${item.title}</a>`;
+        }).join(''));
+    });
+}
+
+/** メニューカードを表示する。 */
+function renderMenuCards(selector, menuItems) {
+    $(selector).html(menuItems.map(({ title, href, image, background }) => {
+        const externalLink = new URL(href, location.href).origin !== location.origin;
+        return `
+        <a class="column is-half" href="${href}"${externalLink ? ' target="_blank" rel="noopener noreferrer"' : ''}>
+            <div class="card">
+                <div class="card-image">
+                    <figure class="image is-3by1">
+                        <img src="${image}" alt="" style="object-fit: cover;">
+                    </figure>
+                </div>
+                <div class="card-content px-3 pt-2 pb-3 ${background}">
+                    <p class="title is-size-6">${title}${externalLink ? ' <i class="las la-external-link-alt" aria-hidden="true"></i>' : ''}</p>
+                </div>
+            </div>
+        </a>
+    `;
+    }).join(''));
 }
 
 /** 現在のページからサイトのルートまでの相対パスを返す。 */
@@ -78,12 +124,11 @@ function detailOpenEvent() {
 }
 
 /** イベント画像または代替画像のHTMLを作成する。 */
-function createImageDiv(event, i) {
+function createImageDiv(event, i, href = getEventDetailHref(event)) {
     if (event['image']) {
-        const detailHref = getEventDetailHref(event);
         return `
             <figure class="image is-fullwidth jaja-card-image">
-                <a class="" href="${detailHref}">
+                <a class="" href="${href}">
                     <img src="${event['image']}" alt="image of ${event['eventName']}" />
                 </a>
             </figure>
@@ -366,10 +411,10 @@ function appendCommonPointsInfoForm() {
 }
 
 /** カレンダーに共通の関連サイトへのリンクを追加する。 */
-function appendCommonSiteLinks() {
+function appendCommonSiteLinks({ excludeMenuCards = false } = {}) {
     const depth = location.pathname.split("/").length - 1;
     const addPath = (depth === 2 ? "../." : depth === 3 ? "../../." : "") + "/points";
-    $(".jaja-calendar-site-links").append(`
+    const cardLinks = excludeMenuCards ? '' : `
             <p class="m-2">
                 <a class="" href="${addPath}"><button class="button is-danger is-fullwidth is-small">
                         <i class="las la-trophy has-text-light mx-1 is-size-5"></i>
@@ -381,6 +426,9 @@ function appendCommonSiteLinks() {
                             class="las la-newspaper mx-1 is-size-5 has-text-light"></i>
                         <span class="has-text-light">全国モルックカレンダーニュースブログ</span></button></a>
             </p>
+        `;
+    $(".jaja-calendar-site-links").append(`
+            ${cardLinks}
             <p class="m-2">
                 <a class="" href="${JajaConstants.twitter}" target="_blank"><button
                         class="button is-info is-fullwidth is-small"><i

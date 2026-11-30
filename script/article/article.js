@@ -67,6 +67,15 @@ function appendEventDetail(event) {
     // 主催者表示（orgId があれば主催者ページへリンク）
     const organizerHtml = event['org'] ? (event['orgId'] ? `<a href="/organizer/?orgId=${encodeURIComponent(event['orgId'])}" class="has-text-link"><i class="las la-user mr-1"></i>${event['org']}</a>` : `<i class="las la-user mr-1"></i>${event['org']}`) : '';
 
+    const circuitId = String(event['circuitId'] ?? '').trim();
+    const circuitName = String(event['circuitName'] ?? '').trim();
+    const circuitLink = circuitId
+        ? `<a class="has-text-link" href="${getRelativePathToSiteRoot()}circuit/race/?cirid=${encodeURIComponent(circuitId)}">${$('<span>').text(circuitName || `サーキット名未設定（ID: ${circuitId}）`).html()}</a>`
+        : '';
+    const seriesHtml = circuitLink
+        ? `<i class="las la-flag-checkered mr-1"></i>${circuitLink}<br/>`
+        : event['seriesName'] ? `<i class="las la-scroll mr-1"></i>${event['seriesName']}<br/>` : '';
+
     const imageHtml = event['image'] && String(event['image']).trim()
         ? `<a href="#" class="event-detail-image-link" data-image="${event['image']}" role="button">
             <figure class="image is-16by9" style="overflow: hidden; border-radius: 8px;">
@@ -136,7 +145,11 @@ function appendEventDetail(event) {
     }
 
     addItem('備考', event['remarks']);
-    addItem('シリーズ', event['seriesName']);
+    if (circuitLink) {
+        addItem('サーキット', circuitLink);
+    } else {
+        addItem('シリーズ', event['seriesName']);
+    }
 
     const verticalLabels = new Set(['エントリー', '備考']);
 
@@ -190,7 +203,7 @@ function appendEventDetail(event) {
                 <span class="tag ${labelColor}">${categoryLabel}</span>
             </div>
             <h2 class="title is-size-4 mb-2">${event['eventName']}${createAutoCreatedEventIcon(event)}</h2>
-            <p class="subtitle is-size-65 has-text-grey mb-4">${event['seriesName'] ? `<i class="las la-scroll mr-1"></i>${event['seriesName']}<br/>` : ''}${organizerHtml}</p>
+            <p class="subtitle is-size-65 has-text-grey mb-4">${seriesHtml}${organizerHtml}</p>
             <div class="content">
                 <div class="buttons are-small">
                     <a href="${calendarLink}" target="_blank" class="button is-small is-success is-light mb-0"><i class="las la-calendar-plus mr-1"></i>Goolgleカレンダー</a>

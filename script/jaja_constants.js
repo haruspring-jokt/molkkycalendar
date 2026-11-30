@@ -148,7 +148,8 @@ class JajaConstants {
             { "key": "45", "text": "宮崎県" },
             { "key": "46", "text": "鹿児島県" },
             { "key": "47", "text": "沖縄県" },
-            { "key": "A0", "text": "【海外】" }
+            { "key": "A0", "text": "【海外】" },
+            { "key": "A9", "text": "【オンライン】" }
         ]
     }
     /** エリアコードに属する都道府県などの一覧を返す。 */
@@ -162,7 +163,8 @@ class JajaConstants {
             'A6': ['鳥取', '島根', '岡山', '広島', '山口', '中国その他'],
             'A7': ['徳島', '香川', '愛媛', '高知', '四国その他'],
             'A8': ['福岡', '佐賀', '長崎', '熊本', '大分', '宮崎', '鹿児島', '沖縄', '九州・沖縄その他'],
-            'A0': ['海外']
+            'A0': ['海外'],
+            'A9': ['オンライン']
         };
     }
     /** 都道府県コードと照合用の名称の対応を返す。 */
@@ -229,6 +231,7 @@ class JajaConstants {
         const suffix = ".json";
         return {
             events: root + bucket + "events" + suffix,
+            circuit: root + bucket + "circuit" + suffix,
             recent: root + bucket + "recent" + suffix,
             points: {
                 /** シーズンキーを整え、ランキングJSONのURLを返す。 */

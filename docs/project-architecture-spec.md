@@ -33,6 +33,8 @@
 
 - ルートページ: [index.html](../index.html)
 - イベント詳細ページ: [article/index.html](../article/index.html)
+- サーキット大会一覧: [circuit/list/index.html](../circuit/list/index.html)
+- サーキット大会詳細: [circuit/race/index.html](../circuit/race/index.html)
 - 共通スクリプト: [script/script.js](../script/script.js)
 - ユーザーによるイベント作成: [script/user_event_post.js](../script/user_event_post.js)
 - イベント掲載時の認証ID照合: [google_cloud/cloud_run/molkkycalendar-user-post-authid-check/index.js](../google_cloud/cloud_run/molkkycalendar-user-post-authid-check/index.js)
@@ -66,6 +68,7 @@
 - 最近追加イベントおよび最近の動画の表示
 - イベントの詳細ページへの内部遷移
 - 申請フォーム・関連リンクの表示
+- トップページはカード型メニューと簡易表示への連結ボタンを表示し、関連リンクからカードと重複する項目を除外
 - 認証済み主催者によるイベント作成リクエスト（Cloud Run 関数への送信）
 - 認証ID入力時の主催者照合、同じ主催者の既存イベントからのフォーム入力コピー
 - 広告・Amazon提携バナーの表示
@@ -73,9 +76,13 @@
 ### 3.2 表示バリエーション
 
 - [index.html](../index.html): 通常のカレンダー表示
+- [official/index.html](../official/index.html): `isOfficial` が `true` のイベントを絞り込みなしで表示し、日本時間の開催日が今日以降か過去かで分ける
+- [circuit/list/index.html](../circuit/list/index.html): サーキット大会を都道府県・エリアと開催年（開始日または終了日の年）で絞り込み、カード表示。更新日の新しい10件も表示
+- [circuit/race/index.html](../circuit/race/index.html): 大会の詳細と、関連イベントを開催日順のカードで表示
 - [simple/index.html](../simple/index.html): シンプルな表形式表示
 - [recent/index.html](../recent/index.html): 最新更新順に絞った表示
 - [video/index.html](../video/index.html): 最近の動画・ライブ配信一覧
+- カレンダーの各一覧ページの連結ボタンは `script/script.js` の共通処理で生成し、現在のページを選択状態にする
 
 ### 3.3 ポイントランキング機能
 
@@ -98,6 +105,7 @@
 
 - イベント一覧: [script/jaja_constants.js](../script/jaja_constants.js) 内の `molkkyCalendarStorage.events`
  - 主催者情報: `script/jaja_constants.js` 内の `molkkyCalendarStorage.org`（org.json の URL）
+- サーキット大会一覧: `script/jaja_constants.js` 内の `molkkyCalendarStorage.circuit`（circuit.json の URL）
 - 最近イベント: `recent`
 - 最近動画: `recent_videos`
 - イベント投稿フォームのコピー候補: `events.json`を主催者IDで絞り込み
@@ -123,6 +131,8 @@
 - 種別（大会 / 練習会 / 体験会 / ブース / その他）
 - 都道府県・エリア
 - 主催者
+- `circuitId` と `circuitName` がある場合、シリーズ名の代わりにサーキット詳細へのリンクを表示し、大会カテゴリには「サーキット」タグを連結
+- イベント詳細では `circuitId` がある場合、シリーズの代わりにサーキット詳細へのリンクを表示し、項目一覧にも同じリンクを表示
 - 会場
 - ルール・構成
 - 参加費
@@ -165,7 +175,8 @@
 - `org`
 - `article`, `source`
 - `updateDate`, `registerDate`
-- `seriesName`, `pickupSerial`
+- `seriesName`, `circuitId`, `circuitName`, `pickupSerial`
+- `isOfficial`（公式大会の場合は `true`）
 
 ### 5.2 ポイントランキングデータ
 

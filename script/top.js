@@ -1,12 +1,32 @@
 $(async function () {
+    if ($('body').data('official-only')) {
+        return;
+    }
     appendTopPageCommonParts();
+    if ($('#top-menu').length) {
+        setupTopMenuCards();
+    }
     await initSetting();
     createAreaFilter();
     createFilterResetEvent();
     initDateFilter();
     initCategoryFilter();
-    createRecentVideos();
+    if ($('#recent-videos').length) {
+        createRecentVideos();
+    }
 });
+
+function setupTopMenuCards() {
+    const menuItems = [
+        { title: '公式大会', href: './official/', image: './asset/menu/official.png', background: 'has-background-primary-90' },
+        { title: 'ニュースブログ', href: 'https://blog.jajapatatas.com/', image: './asset/menu/blog.png', background: 'has-background-primary-90' },
+        { title: 'サーキット型大会', href: './circuit/list/', image: './asset/menu/circuit.png', background: 'has-background-primary-90' },
+        { title: '動画・ライブ', href: './video/', image: './asset/menu/video.png', background: 'has-background-primary-90' },
+        { title: '最近追加したイベント', href: './recent/', image: './asset/menu/recent.png', background: 'has-background-primary-90' },
+        { title: 'OP大会ポイントランキング', href: './points/', image: './asset/menu/points.png', background: 'has-background-danger-90' },
+    ];
+    renderMenuCards('#top-menu', menuItems);
+}
 
 async function initSetting() {
     
@@ -21,7 +41,7 @@ async function initSetting() {
 
 function appendTopPageCommonParts() {
     appendCommonEventInfoForm();
-    appendCommonSiteLinks();
+    appendCommonSiteLinks({ excludeMenuCards: $('#top-menu').length > 0 });
     appendCommonGoogleAds();
 }
 
@@ -133,11 +153,12 @@ function appendRecentVideos(videos) {
  * イベント一覧を設定する
  * @param {json} events 
  */
-function appendEvents(events) {
+function appendEvents(events, target = '#events', descending = false) {
+    const container = $(target);
     let currentDate = null;
     let dateList = [];
 
-    events.sort((a, b) => a['sortKey'] - b['sortKey']);
+    events.sort((a, b) => descending ? b['sortKey'] - a['sortKey'] : a['sortKey'] - b['sortKey']);
     // 最初に日付のリストを作成
     events.forEach(event => {
         const eventDate = new Date(event.eventDate);
@@ -158,7 +179,7 @@ function appendEvents(events) {
         if (currentDate !== formattedDate) {
             // 前の日付セクションを閉じる（最初以外）
             if (currentDate !== null) {
-                $("#events").append("</div></div>");
+                container.append("</div></div>");
             }
             // 現在の日付のインデックスを取得
             const currentIndex = dateList.indexOf(formattedDate);
@@ -176,7 +197,7 @@ function appendEvents(events) {
             const minWidth = "style='min-width: 80px;'";
             const youbiColor = youbi === '(土)' ? "has-text-info-50" : youbi === '(日)' ? "has-text-danger-50" : "";
 
-            $("#events").append(`
+            container.append(`
                 <div id="date-${formattedDate}" class="">
                     <div class="notification is-primary is-light p-0 my-3">
                         <div class="p-2">
@@ -229,7 +250,13 @@ function appendEvents(events) {
         const prefecture = 
             `<span class="tag m-1 is-primary is-light shadow has-text-weight-bold">${prefectureName}</span>`;
         // カテゴリーラベル
-        const category = `<span class="tag m-1 ${labelColor} shadow has-text-weight-bold">${event['category']}</span>`;
+        const hasCircuit = Boolean(event['circuitId'] && event['circuitName']);
+        const category = hasCircuit && isCompetition(event['category'])
+            ? `<span class="tags has-addons m-1">
+                <span class="tag ${labelColor} shadow has-text-weight-bold">${event['category']}</span>
+                <span class="tag has-background-grey has-text-light shadow has-text-weight-bold">サーキット</span>
+            </span>`
+            : `<span class="tag m-1 ${labelColor} shadow has-text-weight-bold">${event['category']}</span>`;
         // 大会ルールラベル
         const compCate = (event['composition'] != "" && isCompetition(event['category'])) ?
             `<span class="tag m-1 is-light shadow has-text-weight-bold">${event['composition']}</span>` : '';
@@ -244,7 +271,9 @@ function appendEvents(events) {
         // イベントタイトル
         const eventTitle = createTitle(event);
         // イベントシリーズ
-        const seriesName = event['seriesName'] ? `<span class=""><i class="las la-scroll"></i> ${event['seriesName']}</span>／` : '';
+        const seriesName = hasCircuit
+            ? `<a class="has-text-link" href="${getRelativePathToSiteRoot()}circuit/race/?cirid=${encodeURIComponent(event['circuitId'])}"><i class="las la-flag-checkered"></i> ${$('<span>').text(event['circuitName']).html()}</a>／`
+            : event['seriesName'] ? `<span class=""><i class="las la-scroll"></i> ${event['seriesName']}</span>／` : '';
         // 主催（orgId があれば主催者ページへリンク）
         const org = event['org'] ? (event['orgId'] ? `<a href="/organizer/?orgId=${encodeURIComponent(event['orgId'])}" class="has-text-link"><i class="las la-user"></i> ${event['org']}</a>` : `<i class="las la-user"></i> ${event['org']}`) : "";
 
@@ -287,7 +316,7 @@ function appendEvents(events) {
         // 記事リンクボタン
         const articleLink = createArticleLink(event['article']);
 
-        $(`#date-${formattedDate} .date-events`).append(`
+        container.find(`#date-${formattedDate} .date-events`).append(`
             <div class="card filter-item ${dataTag} mb-3" data-tag="${dataTag}">
                 <div class="card-image">
                     <div class="tag-overlay jaja-tags">
@@ -331,7 +360,7 @@ function appendEvents(events) {
     }
     // 最後の日付セクションを閉じる
     if (currentDate !== null) {
-        $("#events").append("</div></div>");
+        container.append("</div></div>");
     }
 }
 
