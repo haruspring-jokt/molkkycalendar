@@ -1,4 +1,7 @@
 $(async function () {
+    if (!$('.jaja-calendar-points-info-form, .jaja-calendar-points-site-links').length) {
+        return;
+    }
     $('.navbar').removeClass('is-primary').addClass('is-danger');
     $('.footer').addClass('has-background-danger');
     appendPointsPageCommonParts();

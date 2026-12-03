@@ -78,11 +78,14 @@
 - [index.html](../index.html): 通常のカレンダー表示
 - [official/index.html](../official/index.html): `isOfficial` が `true` のイベントを絞り込みなしで表示し、日本時間の開催日が今日以降か過去かで分ける
 - [circuit/list/index.html](../circuit/list/index.html): サーキット大会を都道府県・エリアと開催年（開始日または終了日の年）で絞り込み、カード表示。更新日の新しい10件も表示
-- [circuit/race/index.html](../circuit/race/index.html): 大会の詳細と、関連イベントを開催日順のカードで表示
+- [circuit/race/index.html](../circuit/race/index.html): 大会の詳細と、関連イベントを開催日順のカードで表示。「開催予定」と「終了済み」をボタンで切り替える（初期表示は開催予定）
 - [simple/index.html](../simple/index.html): シンプルな表形式表示
 - [recent/index.html](../recent/index.html): 最新更新順に絞った表示
 - [video/index.html](../video/index.html): 最近の動画・ライブ配信一覧
+- [organizer/index.html](../organizer/index.html): 主催者の最終更新日を日本時間の `yyyy-MM-dd` 形式で表示し、「開催予定」「終了済み」「大会結果」を切り替えて表示（初期表示は開催予定）。大会結果は主催者IDで絞り込み、開催日の降順に表示する
+- 主催者のホームページ・YouTube・Xへのリンクは、情報がある場合にそれぞれボタンで表示する
 - カレンダーの各一覧ページの連結ボタンは `script/script.js` の共通処理で生成し、現在のページを選択状態にする
+- イベントカードのHTMLは `script/script.js` の共通レンダラーで生成し、トップページ・主催者ページ・サーキット詳細ページで利用する。データがない項目はカードから省略する
 
 ### 3.3 ポイントランキング機能
 
@@ -158,6 +161,7 @@
 - 順位表はポイント順に並び、同点は同順位扱いのような表示ロジック
 - 選手詳細では入賞履歴・トロフィー/メダル数を表示
 - 大会詳細では順位表、点数、シリーズ情報、VOD・SNS・画像を表示
+- 大会詳細の主催者名は `orgId` がある場合、主催者ページへリンクする
 - 大会一覧ではシリーズID・シーズン・個人戦/チーム戦・都道府県で絞り込み可能
 
 ## 5. データモデルのイメージ

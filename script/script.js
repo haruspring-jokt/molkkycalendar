@@ -164,6 +164,167 @@ function createDetailLabel(article, pickupSerial) {
     }
 }
 
+/** トップページ基準のイベントカードHTMLを作成する。 */
+function createEventCardHtml(event, index = 0, options = {}) {
+    const eventDate = new Date(event['eventDate']);
+    const hasValidDate = !Number.isNaN(eventDate.getTime());
+    const formattedDate = hasValidDate
+        ? `${eventDate.getFullYear()}-${eventDate.getMonth() + 1}-${eventDate.getDate()}`
+        : '';
+    const week = ['日', '月', '火', '水', '木', '金', '土'];
+    const weekday = hasValidDate ? `(${week[eventDate.getDay()]})` : '';
+    const weekdayColor = weekday === '(土)' ? 'has-text-info-50' : weekday === '(日)' ? 'has-text-danger-50' : '';
+    const eventTime = [event['eventStart'], event['eventEnd']].filter(Boolean).join(' - ');
+    const category = event['category'];
+    const categoryColor = {
+        '大会': 'is-link',
+        '大会（長期）': 'is-success',
+        '体験会': 'is-light',
+        '練習会': 'is-light',
+        'ブース': 'is-light',
+        'その他': 'is-light'
+    }[category] || 'is-light';
+    const dataTag = createDataTag(event);
+    const hasCircuit = Boolean(event['circuitId'] && event['circuitName']);
+    const detailHref = getEventDetailHref(event);
+    const safeHref = escapeEventCardHtml(detailHref);
+    const safeEvent = {
+        ...event,
+        image: escapeEventCardHtml(event['image']),
+        eventName: escapeEventCardHtml(event['eventName'])
+    };
+    const imageArea = createImageDiv(safeEvent, index, safeHref);
+    const prefectureName = event['prefecture']
+        ? (event['prefecture'].slice(-3) === 'その他' ? event['prefecture'].slice(0, -3) : event['prefecture'])
+        : '';
+    const prefecture = prefectureName
+        ? `<span class="tag m-1 is-primary is-light shadow has-text-weight-bold">${escapeEventCardHtml(prefectureName)}</span>`
+        : '';
+    const categoryLabel = category
+        ? hasCircuit && isCompetition(category)
+            ? `<span class="tags has-addons m-1">
+                <span class="tag ${categoryColor} shadow has-text-weight-bold">${escapeEventCardHtml(category)}</span>
+                <span class="tag has-background-grey has-text-light shadow has-text-weight-bold">サーキット</span>
+            </span>`
+            : `<span class="tag m-1 ${categoryColor} shadow has-text-weight-bold">${escapeEventCardHtml(category)}</span>`
+        : '';
+    const composition = event['composition'] && isCompetition(category)
+        ? `<span class="tag m-1 is-light shadow has-text-weight-bold">${escapeEventCardHtml(event['composition'])}</span>`
+        : '';
+    const detailLabel = createDetailLabel(event['article'], event['pickupSerial']);
+
+    const now = new Date();
+    const updateDateObj = new Date(event['updateDate']);
+    const hasValidUpdateDate = !Number.isNaN(updateDateObj.getTime());
+    const isNew = isNewCommonEvent(event, now);
+    const isUpdated = hasValidUpdateDate && isRecentCommonEvent(isNew, now, updateDateObj);
+    const newEventIcon = isNew ? '<i class="las la-leaf has-text-success"></i>' : '';
+    const updateIcon = isUpdated ? '<i class="las la-angle-double-up has-text-info"></i>' : '';
+    const seriesName = hasCircuit
+        ? `<a class="has-text-link" href="${getRelativePathToSiteRoot()}circuit/race/?cirid=${encodeURIComponent(event['circuitId'])}"><i class="las la-flag-checkered"></i> ${escapeEventCardHtml(event['circuitName'])}</a>／`
+        : event['seriesName']
+            ? `<span><i class="las la-scroll"></i> ${escapeEventCardHtml(event['seriesName'])}</span>／`
+            : '';
+    const org = event['org']
+        ? event['orgId']
+            ? `<a href="/organizer/?orgId=${encodeURIComponent(event['orgId'])}" class="has-text-link"><i class="las la-user"></i> ${escapeEventCardHtml(event['org'])}</a>`
+            : `<i class="las la-user"></i> ${escapeEventCardHtml(event['org'])}`
+        : '';
+    const title = escapeEventCardHtml(event['eventName'] || '名称未設定');
+    const eventTitle = `<a class="text-" href="${safeHref}">${title}${createAutoCreatedEventIcon(event)}</a>`;
+
+    const detailRows = [];
+    if (event['place']) {
+        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event['prefecture'] || ''} ${event['place']}`)}`;
+        detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('会場')}<a class="has-text-link" href="${mapUrl}" target="_blank">${escapeEventCardHtml(event['place'])}</a></p>`);
+    }
+    if (isCompetition(category)) {
+        const compositionText = createComposition(
+            event['composition'] || '', event['maxMember'] || '', event['minMember'] || '', event['rule'] || ''
+        ).trim();
+        if (compositionText) {
+            detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('ルール')}${escapeEventCardHtml(compositionText)}</p>`);
+        }
+        if (event['teamNum']) {
+            detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('定員')}${escapeEventCardHtml(event['teamNum'])}</p>`);
+        }
+        if (event['entryStart']) {
+            detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('エントリー')}${escapeEventCardHtml(event['entryStart'])}</p>`);
+        }
+    }
+    if (event['entryFee']) {
+        detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('参加費')}${escapeEventCardHtml(event['entryFee'])}</p>`);
+    }
+    const remarks = [event['entryRemarks'], event['remarks']].filter(Boolean)
+        .map(value => escapeEventCardHtml(value).replace(/\r\n|\r|\n/g, '<br>'))
+        .join('<br>');
+    if (remarks) {
+        detailRows.push(`<div class="notification p-0 my-2 mx-1 is-size-7 has-background-white-ter"><p class="p-2">${remarks}</p></div>`);
+    }
+    if (hasValidUpdateDate) {
+        const updateDate = `${updateDateObj.getFullYear()}-${updateDateObj.getMonth() + 1}-${updateDateObj.getDate()}`;
+        detailRows.push(`<p class="is-size-8 has-text-grey mt-1">${isUpdated || isNew ? '<span class="has-text-success">' : ''}更新日: ${updateDate}${isUpdated || isNew ? '</span>' : ''}</p>`);
+    }
+    const details = detailRows.length
+        ? `<div class="content">
+                <p class="is-fullwidth has-text-primary is-size-65 jaja-display-click mb-1 has-text-weight-semibold">
+                    <span class="jaja-display-click-text">くわしくみる</span>
+                    <i class="las la-angle-right is-size-6 ml-2 pt-1 has-text-primary"></i></p>
+                <div class="jaja-display-none jaja-display-target">
+                    <div class="jaja-event-card-detail-list py-1 pl-1 jaja-event-detail-border">${detailRows.join('')}</div>
+                </div>
+            </div>`
+        : '';
+    const source = event['source']
+        ? `<a href="${escapeEventCardHtml(event['source'])}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-link"></i>ソース</a>`
+        : '';
+    const gCalLink = hasValidDate
+        ? `<a href="${escapeEventCardHtml(createGoogleCalendarLink(event['eventDate'], event['eventStart'], event['eventEnd'], event['eventName'], event['article'] || event['source']))}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-plus-circle"></i>カレンダー</a>`
+        : '';
+    const articleLink = createArticleLink(event['article']);
+    const footer = source || gCalLink || articleLink
+        ? `<footer class="card-footer">${source}${gCalLink}${articleLink}</footer>`
+        : '';
+    const extraClass = options.cardClass ? ` ${options.cardClass}` : '';
+    const interactiveAttributes = options.interactive
+        ? ` data-href="${safeHref}" role="group" aria-label="${title}の詳細" tabindex="0"`
+        : '';
+
+    return `
+        <div class="card filter-item ${dataTag} mb-3${extraClass}" data-tag="${dataTag}"${interactiveAttributes}>
+            <div class="card-image">
+                <div class="tag-overlay jaja-tags">${prefecture}${categoryLabel}${composition}${detailLabel}</div>
+                ${imageArea}
+            </div>
+            <div class="card-content px-3 py-1">
+                <div class="content">
+                    ${hasValidDate ? `<span class="subtitle is-size-65 is-middle"><i class="lar la-calendar"></i> ${formattedDate} <span class="${weekdayColor}">${weekday}</span> ${escapeEventCardHtml(eventTime)}</span>` : ''}
+                    <p class="title is-5 mb-0 mt-1 has-text-link">${newEventIcon}${updateIcon}${eventTitle}</p>
+                    ${seriesName || org ? `<p class="subtitle is-size-7 has-text-grey mb-2 mt-0">${seriesName}${org}</p>` : ''}
+                    ${details}
+                </div>
+            </div>
+            ${footer}
+        </div>
+    `;
+}
+
+function createDefaultTagClass(name) {
+    return `<span class="tag narrow mx-1 is-light p-1 has-text-weight-semibold">${name}</span>`;
+}
+
+function escapeEventCardHtml(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 /*
  * ===================================================
  * 全ページの共通設定
@@ -181,6 +342,8 @@ function appendHeader() {
         recent: "./recent/",
         simple: "./simple/",
         video: "./video/",
+        circuit: "./circuit/list/",
+        official: "./official/",
         points: "./points/",
         jajablog: JajaConstants.blog,
         twitter: JajaConstants.twitter,
@@ -223,6 +386,8 @@ function appendHeader() {
                     <a class="navbar-item has-text-light" href="${links.recent}">新規イベント</a>
                     <a class="navbar-item has-text-light" href="${links.simple}">シンプル版</a>
                     <a class="navbar-item has-text-light" href="${links.video}">動画・ライブ</a>
+                    <a class="navbar-item has-text-light" href="${links.circuit}">サーキット型大会</a>
+                    <a class="navbar-item has-text-light" href="${links.official}">公式大会</a>
                     <a class="navbar-item has-text-light" href="${links.points}">ポイントランキング</a>
                     <div class="navbar-item has-dropdown is-hoverable">
                         <a class="navbar-link has-text-light">More</a>
@@ -265,6 +430,9 @@ function appendFooter() {
         logo: "./asset/logo.png",
         recent: "./recent/",
         simple: "./simple/",
+        video: "./video/",
+        circuit: "./circuit/list/",
+        official: "./official/",
         points: "./points/",
         jajablog: JajaConstants.blog,
         twitter: JajaConstants.twitter,
@@ -298,6 +466,8 @@ function appendFooter() {
                 <li><a class="content ${textSize} ${textClass}" href="${links.recent}">新規イベント</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.simple}">シンプル版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.video}">動画・ライブ</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.circuit}">サーキット型大会</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.official}">公式大会</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.points}">独自ポイントランキング</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2026}" target="_blank">過去のイベント 2026年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2025}" target="_blank">過去のイベント 2025年版</a></li>
@@ -1108,22 +1278,13 @@ function isCompetition(category) {
  * @returns 
  */
 function createComposition(composition, maxMember, minMember, rule) {
-    if (composition == 'チーム') {
-        if (maxMember == "" && minMember == "") {
-            return composition + ' ' + rule;
-        }
-        if (maxMember) {
-            return composition
-                + '（' + minMember + '～' + maxMember + '）'
-                + ' ' + rule;
-        } else {
-            return composition
-                + '（' + minMember + '）'
-                + ' ' + rule;
-        }
-    } else {
-        return composition + ' ' + rule;
-    }
+    const compositionText = String(composition || '').trim();
+    const ruleText = String(rule || '').trim();
+    const memberCounts = [minMember, maxMember].filter(value => value !== '' && value !== null && value !== undefined);
+    const teamSize = compositionText === 'チーム' && memberCounts.length
+        ? `（${memberCounts.join('～')}）`
+        : '';
+    return [compositionText ? `${compositionText}${teamSize}` : '', ruleText].filter(Boolean).join(' ');
 }
 
 /**

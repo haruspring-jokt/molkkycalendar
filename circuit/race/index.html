@@ -63,13 +63,20 @@
         </section>
 
         <section class="section pt-0">
-            <h2 class="title is-size-5">これから開始するイベント</h2>
-            <div id="circuit-upcoming-events" class="columns is-multiline"></div>
-        </section>
-
-        <section class="section pt-0">
-            <h2 class="title is-size-5">終了したイベント</h2>
-            <div id="circuit-ended-events" class="columns is-multiline"></div>
+            <div class="buttons has-addons">
+                <button type="button" id="circuit-show-upcoming" class="button is-size-65 has-text-link is-static"
+                    aria-pressed="true" aria-controls="circuit-upcoming-section">開催予定</button>
+                <button type="button" id="circuit-show-ended" class="button is-size-65 has-text-link"
+                    aria-pressed="false" aria-controls="circuit-ended-section">終了済み</button>
+            </div>
+            <div id="circuit-upcoming-section">
+                <h2 class="title is-size-5">これから開始するイベント</h2>
+                <div id="circuit-upcoming-events" class="columns is-multiline"></div>
+            </div>
+            <div id="circuit-ended-section" class="is-hidden">
+                <h2 class="title is-size-5">終了したイベント</h2>
+                <div id="circuit-ended-events" class="columns is-multiline"></div>
+            </div>
         </section>
     </div>
 

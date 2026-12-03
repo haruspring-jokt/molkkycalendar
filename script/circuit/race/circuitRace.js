@@ -200,6 +200,17 @@ function appendCircuitEvents(circuit, events) {
     appendCircuitEventCards('#circuit-ended-events', endedEvents);
 }
 
+function selectCircuitEvents(selected) {
+    ['upcoming', 'ended'].forEach(section => {
+        const isSelected = section === selected;
+        $(`#circuit-show-${section}`).toggleClass('is-static', isSelected).attr('aria-pressed', String(isSelected));
+        $(`#circuit-${section}-section`).toggleClass('is-hidden', !isSelected);
+    });
+}
+
+$(document).on('click', '#circuit-show-upcoming', () => selectCircuitEvents('upcoming'));
+$(document).on('click', '#circuit-show-ended', () => selectCircuitEvents('ended'));
+
 function appendCircuitEventCards(target, events) {
     if (events.length === 0) {
         $(target).append(`
@@ -210,66 +221,16 @@ function appendCircuitEventCards(target, events) {
         return;
     }
 
-    events.forEach(event => {
-        const detailHref = getEventDetailHref(event);
-        const eventDate = circuitFormatDate(event.eventDate);
-        const eventDateObject = new Date(event.eventDate);
-        const validDate = !Number.isNaN(eventDateObject.getTime());
-        const weekday = validDate ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', weekday: 'short' }).format(eventDateObject) : '';
-        const weekdayColor = weekday === '土' ? 'has-text-info-50' : weekday === '日' ? 'has-text-danger-50' : '';
-        const eventTime = [event.eventStart, event.eventEnd].filter(Boolean).join(' - ');
-        const imageUrl = getCircuitHttpUrl(event.image);
-        const category = event.category || 'その他';
-        const labelColor = {
-            '大会': 'is-link',
-            '大会（長期）': 'is-success'
-        }[category] || 'is-light';
-        const imageHtml = createImageDiv({
-            image: escapeHtml(imageUrl),
-            eventName: escapeHtml(event.eventName || 'イベント')
-        }, 0, escapeHtml(detailHref));
-        const sourceUrl = getCircuitHttpUrl(event.source);
-        const articleUrl = getCircuitHttpUrl(event.article);
-        const calendarUrl = validDate ? createGoogleCalendarLink(event.eventDate, event.eventStart, event.eventEnd,
-            event.eventName, articleUrl || sourceUrl) : '';
+    events.forEach((event, index) => {
+        const cardEvent = {
+            ...event,
+            image: getCircuitHttpUrl(event.image),
+            source: getCircuitHttpUrl(event.source),
+            article: getCircuitHttpUrl(event.article)
+        };
         $(target).append(`
             <div class="column is-full">
-                <div class="card mb-3 circuit-event-card" data-href="${escapeHtml(detailHref)}" role="group" aria-label="${escapeHtml(event.eventName || 'イベント')}の詳細" tabindex="0">
-                    <div class="card-image">
-                        <div class="tag-overlay jaja-tags">
-                            ${event.prefecture ? `<span class="tag is-primary is-light is-size-7">${escapeHtml(event.prefecture)}</span>` : ''}
-                            <span class="tag ${labelColor} is-size-7">${escapeHtml(category)}</span>
-                            ${createDetailLabel(articleUrl, event.pickupSerial)}
-                        </div>
-                        ${imageHtml}
-                    </div>
-                    <div class="card-content px-3 py-1">
-                        <div class="content">
-                            <span class="subtitle is-size-65"><i class="lar la-calendar"></i> ${escapeHtml(eventDate)} ${weekday ? `<span class="${weekdayColor}">(${weekday})</span>` : ''} ${escapeHtml(eventTime)}</span>
-                            <p class="title is-5 mb-0 mt-1 has-text-link"><a href="${escapeHtml(detailHref)}">${escapeHtml(event.eventName || '名称未設定')}${createAutoCreatedEventIcon(event)}</a></p>
-                            <p class="subtitle is-size-7 has-text-grey mb-2 mt-0">
-                                ${event.seriesName ? `<span class="is-size-7 has-text-grey">${escapeHtml(event.seriesName)}</span><br/>` : ''}
-                                ${event.org ? `<span class="is-size-7 has-text-grey"><i class="las la-user mr-1"></i>${escapeHtml(event.org)}</span>` : ''}
-                            </p>
-                            <button type="button" class="is-fullwidth has-text-primary is-size-65 jaja-display-click mb-1 has-text-weight-semibold" style="border: 0; background: none; text-align: left; cursor: pointer; padding: 0;">
-                                <span class="jaja-display-click-text">くわしくみる</span>
-                                <i class="las la-angle-right is-size-6 ml-2 pt-1 has-text-primary"></i>
-                            </button>
-                            <div class="jaja-display-none jaja-display-target">
-                                <div class="jaja-event-card-detail-list py-1 pl-1 jaja-event-detail-border">
-                                    ${event.place ? `<p class="is-size-65 my-1"><strong>会場：</strong>${escapeHtml(event.place)}</p>` : ''}
-                                    ${eventTime ? `<p class="is-size-65 my-1"><strong>時間：</strong>${escapeHtml(eventTime)}</p>` : ''}
-                                    ${event.entryFee ? `<p class="is-size-65 my-1"><strong>参加費：</strong>${escapeHtml(event.entryFee)}</p>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <footer class="card-footer">
-                        ${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-link"></i>ソース</a>` : ''}
-                        ${calendarUrl ? `<a href="${escapeHtml(calendarUrl)}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-plus-circle"></i>カレンダー</a>` : ''}
-                        ${articleUrl ? `<a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-link"></i>特集</a>` : ''}
-                    </footer>
-                </div>
+                ${createEventCardHtml(cardEvent, index, { cardClass: 'circuit-event-card', interactive: true })}
             </div>
         `);
     });

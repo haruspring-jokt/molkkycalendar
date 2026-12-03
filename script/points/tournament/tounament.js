@@ -41,6 +41,7 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
         event_name: data.event_name,
         event_date: data.event_date,
         org: data.org,
+        orgId: data.orgId,
         prefecture: data.prefecture,
         play_category: data.play_category,
         player_num: data.player_num,
@@ -74,6 +75,8 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
     const seriesDisplay = info.series_name || info.series_id || "未設定";
     const seriesInfo = info.series_id ?
         `<span class="tag narrow has-text-weight-bold p-1 mr-1 mb-2">シリーズ</span>${seriesDisplay}<br/>` : "";
+    const organizer = info.orgId ?
+        `<a href="/organizer/?orgId=${encodeURIComponent(info.orgId)}">${info.org}</a>` : info.org;
 
     $("#tounament-info").append(`
         <div class="content jaja-points-tournament-info">
@@ -86,7 +89,7 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
             </p>
             <p class="is-size-5 has-text-weight-bold mb-1">${info.event_name}</p>
             <p class="subtitle is-size-65 has-text-grey">
-                <i class="las la-user"></i>${info.org}<br />
+                <i class="las la-user"></i>${organizer}<br />
                 <i class="las la-calendar"></i>${new Date(info.event_date).toLocaleDateString()}
             </p>
             <p class="is-size-65">

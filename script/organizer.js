@@ -42,6 +42,7 @@ async function initOrganizerPage(orgId) {
 
         appendOrganizerHeader(organizer, upcoming.length, past.length);
         appendOrganizerEventSections(upcoming, past);
+        await loadOrganizerTournaments(orgId);
     } catch (error) {
         console.error(error);
         appendOrganizerNotFound('主催者データの取得中にエラーが発生しました。');
@@ -58,10 +59,11 @@ function appendOrganizerNotFound(message) {
 }
 
 function appendOrganizerHeader(organizer, upcomingCount, pastCount) {
-    const homepageLink = organizer.hp ? `<a href="${organizer.hp}" target="_blank" class="has-text-link is-flex is-align-items-center"><i class="las la-home mr-2"></i>主催者のホームページ</a>` : '';
-    const youtubeLink = organizer.youtube ? `<a href="${organizer.youtube}" target="_blank" class="has-text-link is-flex is-align-items-center"><i class="lab la-youtube mr-2"></i>YouTubeチャンネル</a>` : '';
-    const xLink = organizer.xId ? `<a href="https://x.com/${encodeURIComponent(organizer.xId)}" target="_blank" class="has-text-link is-flex is-align-items-center"><i class="lab la-twitter mr-2"></i>${escapeHtml(organizer.xId)}</a>` : '';
+    const homepageLink = organizer.hp ? `<a href="${organizer.hp}" target="_blank" class="button is-primary is-small has-text-light"><i class="las la-home mr-2"></i>ホームページ</a>` : '';
+    const youtubeLink = organizer.youtube ? `<a href="${organizer.youtube}" target="_blank" class="button is-danger is-small has-text-light"><i class="lab la-youtube mr-2"></i>YouTube</a>` : '';
+    const xLink = organizer.xId ? `<a href="https://x.com/${encodeURIComponent(organizer.xId)}" target="_blank" class="button is-info is-small"><i class="lab la-twitter mr-2"></i>X(Twitter)</a>` : '';
     const prefectureTag = organizer.prefecture ? `<span class="tag is-primary is-light is-size-7">${escapeHtml(organizer.prefecture)}</span>` : '';
+    const updateDate = formatOrganizerDate(organizer.updateDate);
 
     $('#organizer-page-content').append(`
         <div class="columns is-variable is-6 is-multiline mb-4">
@@ -70,7 +72,7 @@ function appendOrganizerHeader(organizer, upcomingCount, pastCount) {
                 <h2 class="title is-4 mb-2">${escapeHtml(organizer.orgName || '主催者情報')}</h2>
                 <div class="content is-size-65">
                     <p>${prefectureTag}</p>
-                    ${organizer.reserveL || organizer.reserveM || organizer.reserveN ? `<p class="mb-1"><strong>補足情報：</strong>${escapeHtml([organizer.reserveL, organizer.reserveM, organizer.reserveN].filter(Boolean).join(' / '))}</p>` : ''}
+                    ${updateDate ? `<p class="mb-1"><strong>最終更新日：</strong>${escapeHtml(updateDate)}</p>` : ''}
                     <div class="mt-2">
                         ${homepageLink ? `<div class="mb-2">${homepageLink}</div>` : ''}
                         ${youtubeLink ? `<div class="mb-2">${youtubeLink}</div>` : ''}
@@ -82,20 +84,94 @@ function appendOrganizerHeader(organizer, upcomingCount, pastCount) {
     `);
 }
 
+function formatOrganizerDate(value) {
+    if (!value) {
+        return '';
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        console.error('主催者の最終更新日が不正です:', value);
+        return '';
+    }
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(date);
+}
+
 function appendOrganizerEventSections(upcoming, past) {
     $('#organizer-page-content').append(`
         <div class="section">
-            <h3 class="title is-size-5">これから開催予定のイベント (${upcoming.length}件)</h3>
-            <div id="organizer-events-upcoming" class="columns is-multiline"></div>
-        </div>
-        <div class="section">
-            <h3 class="title is-size-5">過去のイベント (${past.length}件)</h3>
-            <div id="organizer-events-past" class="columns is-multiline"></div>
+            <div class="buttons has-addons">
+                <button type="button" id="organizer-show-upcoming" class="button is-size-65 has-text-link is-static" aria-pressed="true" aria-controls="organizer-upcoming-section">開催予定</button>
+                <button type="button" id="organizer-show-past" class="button is-size-65 has-text-link" aria-pressed="false" aria-controls="organizer-past-section">終了済み</button>
+                <button type="button" id="organizer-show-tournaments" class="button is-size-65 has-text-link" aria-pressed="false" aria-controls="organizer-tournaments-section">大会結果</button>
+            </div>
+            <div id="organizer-upcoming-section">
+                <h3 class="title is-size-5">これから開催予定のイベント (${upcoming.length}件)</h3>
+                <div id="organizer-events-upcoming" class="columns is-multiline"></div>
+            </div>
+            <div id="organizer-past-section" class="is-hidden">
+                <h3 class="title is-size-5">過去のイベント (${past.length}件)</h3>
+                <div id="organizer-events-past" class="columns is-multiline"></div>
+            </div>
+            <div id="organizer-tournaments-section" class="is-hidden">
+                <h3 class="title is-size-5">大会結果</h3>
+                <p class="mb-2 is-size-65">
+                    <i class="las la-ghost has-text-grey mr-1 is-size-5"></i>: システム未登録の選手・チーム<br />
+                    <i class="las la-table has-text-grey mr-1 is-size-5"></i>: 結果詳細リンクあり<br />
+                    <i class="las la-globe has-text-grey mr-1 is-size-5"></i>: SNSリンクあり<br />
+                    ※ポイントランキングに登録された大会のみが表示されます。<br />
+                    ※大会ティアは参加チーム／名数による機械的な表示であり、大会自体の規模や価値、評価を示すものではありません。
+                </p>
+                <p id="organizer-tournament-status" class="is-size-65" aria-live="polite">大会結果を読み込んでいます。</p>
+                <div id="organizer-tournament-table" class="table-container is-hidden">
+                    <table class="table is-narrow is-fullwidth">
+                        <thead>
+                            <tr class="has-background-danger table is-size-65">
+                                <th class="has-text-light" style="min-width: 200px;"><abbr title="大会">大会</abbr></th>
+                                <th class="has-text-light" style="min-width: 100px;"><abbr title="大会">日付</abbr></th>
+                                <th class="has-text-light" style="min-width: 100px;"><abbr title="1位">1位</abbr></th>
+                                <th class="has-text-light" style="min-width: 100px;"><abbr title="2位">2位</abbr></th>
+                            </tr>
+                        </thead>
+                        <tbody id="organizer-tournament-list-content" class="table"></tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     `);
 
     appendOrganizerEventCards(upcoming, '#organizer-events-upcoming');
     appendOrganizerEventCards(past, '#organizer-events-past');
+
+    $('#organizer-show-upcoming').on('click', () => selectOrganizerEvents('upcoming'));
+    $('#organizer-show-past').on('click', () => selectOrganizerEvents('past'));
+    $('#organizer-show-tournaments').on('click', () => selectOrganizerEvents('tournaments'));
+}
+
+function selectOrganizerEvents(selected) {
+    ['upcoming', 'past', 'tournaments'].forEach(section => {
+        const isSelected = section === selected;
+        $(`#organizer-show-${section}`).toggleClass('is-static', isSelected).attr('aria-pressed', String(isSelected));
+        $(`#organizer-${section}-section`).toggleClass('is-hidden', !isSelected);
+    });
+}
+
+async function loadOrganizerTournaments(orgId) {
+    try {
+        const datas = await fetchTournaments('ALL');
+        const tournaments = datas.filter(data =>
+            String(data.orgId || '').toUpperCase() === String(orgId).toUpperCase()
+        );
+        if (tournaments.length === 0) {
+            $('#organizer-tournament-status').text('該当する大会結果がありません。');
+            return;
+        }
+        appendTournamentList(tournaments, '#organizer-tournament-list-content', datas, false);
+        $('#organizer-tournament-status').text('');
+        $('#organizer-tournament-table').removeClass('is-hidden');
+    } catch (error) {
+        console.error('Error fetching organizer tournaments:', error);
+        $('#organizer-tournament-status').text('大会結果を取得できませんでした。');
+    }
 }
 
 function createOrganizerIcon(organizer) {
@@ -126,68 +202,10 @@ function appendOrganizerEventCards(events, target) {
         return;
     }
 
-    events.forEach((event) => {
-        const eventDate = new Date(event['eventDate']);
-        const formattedDate = `${eventDate.getFullYear()}-${eventDate.getMonth() + 1}-${eventDate.getDate()}`;
-        const week = ['日', '月', '火', '水', '木', '金', '土'];
-        const youbi = '(' + week[eventDate.getDay()] + ')';
-        const eventTime = (event['eventStart'] || event['eventEnd']) ? `${event['eventStart'] || ''}${event['eventEnd'] ? ' - ' + event['eventEnd'] : ''}` : '';
-        // 共通ヘルパーに合わせた変数定義
-        const detailHref = getEventDetailHref(event);
-        const imageArea = createImageDiv(event, 0);
-        const categoryLabel = event['category'] || 'その他';
-        const labelColor = {
-            '大会': 'is-link',
-            '大会（長期）': 'is-success',
-            '体験会': 'is-light',
-            '練習会': 'is-light',
-            'ブース': 'is-light',
-            'その他': 'is-light'
-        }[categoryLabel] || 'is-light';
-        const seriesName = event['seriesName'] ? `<span class="is-size-7 has-text-grey">${escapeHtml(event['seriesName'])}</span><br/>` : '';
-        const org = event['org'] ? `<span class="is-size-7 has-text-grey"><i class="las la-user mr-1"></i>${escapeHtml(event['org'])}</span>` : '';
-        const sourceLink = event['source'] ? `<a href="${event['source']}" target="_blank" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-link"></i>ソース</a>` : '';
-        const gCalUrl = createGoogleCalendarLink(event['eventDate'], event['eventStart'], event['eventEnd'], event['eventName'], event['article'] ? event['article'] : event['source']);
-        const gCalLink = `<a href="${gCalUrl}" target="_blank" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-plus-circle"></i>カレンダー</a>`;
-        const articleLink = createArticleLink(event['article']);
-        const detailLabel = createDetailLabel(event['article'], event['pickupSerial']);
-        const dataTag = createDataTag(event);
-
+    events.forEach((event, index) => {
         $(target).append(`
             <div class="column is-full">
-                <div class="card mb-3 filter-item ${dataTag}">
-                    <div class="card-image">
-                        <div class="tag-overlay jaja-tags">
-                            <span class="tag is-primary is-light is-size-7">${escapeHtml(event['prefecture'] || '')}</span>
-                            <span class="tag ${labelColor} is-size-7">${escapeHtml(categoryLabel)}</span>
-                            ${detailLabel}
-                        </div>
-                        ${imageArea}
-                    </div>
-                    <div class="card-content px-3 py-1">
-                        <div class="content">
-                            <span class="subtitle is-size-65"><i class="lar la-calendar"></i> ${formattedDate} <span class="has-text-grey">${youbi}</span> ${escapeHtml(eventTime)}</span>
-                            <p class="title is-5 mb-0 mt-1 has-text-link"><a href="${detailHref}">${escapeHtml(event['eventName'] || '')}</a></p>
-                            <p class="subtitle is-size-7 has-text-grey mb-2 mt-0">${seriesName}${org}</p>
-                            <p class="is-fullwidth has-text-primary is-size-65 jaja-display-click mb-1 has-text-weight-semibold">
-                                <span class="jaja-display-click-text">くわしくみる</span>
-                                <i class="las la-angle-right is-size-6 ml-2 pt-1 has-text-primary"></i>
-                            </p>
-                            <div class="jaja-display-none jaja-display-target">
-                                <div class="jaja-event-card-detail-list py-1 pl-1 jaja-event-detail-border">
-                                    ${event['place'] ? `<p class="is-size-65 my-1"><strong>会場：</strong>${escapeHtml(event['place'])}</p>` : ''}
-                                    ${eventTime ? `<p class="is-size-65 my-1"><strong>時間：</strong>${escapeHtml(eventTime)}</p>` : ''}
-                                    ${event['entryFee'] ? `<p class="is-size-65 my-1"><strong>参加費：</strong>${escapeHtml(event['entryFee'])}</p>` : ''}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <footer class="card-footer">
-                        ${sourceLink}
-                        ${gCalLink}
-                        ${articleLink}
-                    </footer>
-                </div>
+                ${createEventCardHtml(event, index)}
             </div>
         `);
     });

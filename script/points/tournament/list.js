@@ -1,6 +1,9 @@
 let tournamentListData = [];
 
 $(async function () {
+    if (!$('#tounament-list').length) {
+        return;
+    }
     await fetchTournamentList();
     initTournamentListFilter();
     applySeriesFilterFromUrl();
@@ -242,7 +245,7 @@ function getFilteredTournamentData() {
 }
 
 // フィルター済みの大会データをHTMLテーブルとして描画する。
-function appendTournamentList(datas) {
+function appendTournamentList(datas, target = '#tournament-list-content', seriesData = tournamentListData, useSeriesFilter = true) {
     // datasを data.event_date の降順でソートする
     datas.sort((a, b) => {
         const dateA = new Date(a.event_date);
@@ -250,9 +253,10 @@ function appendTournamentList(datas) {
         return dateB - dateA;
     });
 
-    $("#tournament-list-content").empty(); // テーブルをクリア
+    $(target).empty(); // テーブルをクリア
 
-    const seriesCounts = getTournamentSeriesCounts(tournamentListData);
+    const seriesCounts = getTournamentSeriesCounts(seriesData);
+    const root = getRelativePathToSiteRoot();
 
     datas.forEach(data => {
         // 大会情報の追加
@@ -303,8 +307,8 @@ function appendTournamentList(datas) {
             : info.event_name;
 
         // 位置ごとのHTMLを生成
-        const position1HTML = generatePositionHTML(results[0], info);
-        const position2HTML = generatePositionHTML(results[1], info);
+        const position1HTML = generatePositionHTML(results[0], info, root);
+        const position2HTML = generatePositionHTML(results[1], info, root);
         const prefecture = info.prefecture === "その他・海外"
             ? "海外"
             : info.prefecture;
@@ -312,14 +316,16 @@ function appendTournamentList(datas) {
         const isSeriesFilterEnabled = seriesCount >= 2;
         const seriesTagHTML = info.series_name
             ? (isSeriesFilterEnabled
-                ? `<button type="button" class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7 series-filter-trigger"
+                ? (useSeriesFilter
+                    ? `<button type="button" class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7 series-filter-trigger"
                     data-series-id="${info.series_id || ''}" data-series-count="${seriesCount}" style="cursor: pointer;">${info.series_name}</button>`
+                    : `<a href="${root}points/tournament/list/?series=${encodeURIComponent(info.series_id)}" class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7">${info.series_name}</a>`)
                 : `<span class="mt-1 tag is-light shadow has-text-weight-semibold is-size-7">${info.series_name}</span>`)
             : '';
         const applyButtonHTML = createTournamentResultApplyButtonHtml(info);
         const { videoTagHTML, resultSheetIconHTML, resultSnsIconHTML } = createTournamentResourceIconsHtml(info);
 
-        $("#tournament-list-content").append(`
+        $(target).append(`
             <tr class="table is-size-7">
                 <td class="is-middle py-2">
                     <div class="is-flex is-align-items-center">
@@ -332,7 +338,7 @@ function appendTournamentList(datas) {
                         ${resultSheetIconHTML}
                         ${resultSnsIconHTML}
                     </div>
-                    <a href="../?id=${data.event_id}">${eventName}</a><br/>
+                    <a href="${root}points/tournament/?id=${data.event_id}">${eventName}</a><br/>
                     ${seriesTagHTML}
                 </td>
                 <td class="is-middle">
@@ -360,22 +366,22 @@ function appendTournamentList(datas) {
 
 // プレイヤータグを生成する関数（カンマ区切りに対応）
 // 選手IDと名前をリンク付きのタグとして生成する。
-function createPlayerLinks(pid, pname) {
+function createPlayerLinks(pid, pname, root) {
     if (pid === '') {
         return '';
     }
     const pids = pid.split(',').map(p => p.trim());
     const pnames = pname ? pname.split(',').map(p => p.trim()) : [];
     return pids.map((p, index) =>
-        `<a href="../../player/?pid=${p}">${pnames[index] || p}</a>`
+        `<a href="${root}points/player/?pid=${p}">${pnames[index] || p}</a>`
     ).join('<br/>');
 }
 
 // 位置ごとのプレイヤータグとチームタグを生成
 // 1位・2位の表示用HTMLを生成する。
-function generatePositionHTML(result, info) {
+function generatePositionHTML(result, info, root) {
     const playerTag = result.pid != "" ?
-        createPlayerLinks(result.pid, result.pname)
+        createPlayerLinks(result.pid, result.pname, root)
         : `<i class="las la-ghost mr-1"></i>${result.pother}`;
 
     const teamTag = info.play_category !== "個人戦" && result.pas != "" ?

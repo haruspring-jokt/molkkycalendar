@@ -29,7 +29,7 @@ function setupTopMenuCards() {
 }
 
 async function initSetting() {
-    
+
     const prefecture = localStorage.getItem('areaFilter');
     var dateParam = fetchDefaultDateParam();
     await fetchTopPageEvents(true, {
@@ -122,14 +122,14 @@ async function updateEvents() {
  */
 function appendRecentVideos(videos) {
     videos.sort((a, b) => b['uoload_date'] - a['uoload_date']);
-    
+
     for (const i in videos) {
         const video = videos[i];
 
         // Format upload_date to JST (UTC+9) in yyyy-MM-dd format
         const uploadDate = new Date(new Date(video.uoload_date).getTime() + 9 * 60 * 60 * 1000);
         const formattedDate = `${uploadDate.getFullYear()}-${String(uploadDate.getMonth() + 1).padStart(2, '0')}-${String(uploadDate.getDate()).padStart(2, '0')}`;
-        
+
         $('#recent-videos').append(
             `<tr class="">
                 <td class="is-middle" style="width: 120px;">
@@ -223,184 +223,11 @@ function appendEvents(events, target = '#events', descending = false) {
             currentDate = formattedDate;
         }
 
-        // 開催日の日付フォーマット変更
-        var eventTime = '';
-        if (!(event['eventStart'] + event['eventEnd'])) { } else {
-            eventTime = event['eventStart'] + ' - ' + event['eventEnd'];
-        }
-
-        // イベントラベルカラー
-        const labelColor = {
-            '大会': 'is-link', '大会（長期）': 'is-success',
-            '体験会': 'is-light', '練習会': 'is-light',
-            'ブース': 'is-light', 'その他': 'is-light'
-        }[event['category']];
-        // 新規・最近のイベントかの判定
-        const now = new Date();
-        const updateDateObj = new Date(event['updateDate']);
-        const isNew = isNewCommonEvent(event, now);
-        const isUpdated = isRecentCommonEvent(isNew, now, updateDateObj);
-        const newEventIcon = isNew ? `<i class="las la-leaf has-text-success"></i>` : "";
-        const updateIcon = isUpdated ? `<i class="las la-angle-double-up has-text-info"></i>` : "";
-        // イベント種類フィルタ用data-tag値
-        const dataTag = createDataTag(event);
-
-        // 都道府県ラベル
-        const prefectureName = event['prefecture'].slice(-3) == "その他" ? event['prefecture'].slice(0, -3) : event['prefecture'];
-        const prefecture = 
-            `<span class="tag m-1 is-primary is-light shadow has-text-weight-bold">${prefectureName}</span>`;
-        // カテゴリーラベル
-        const hasCircuit = Boolean(event['circuitId'] && event['circuitName']);
-        const category = hasCircuit && isCompetition(event['category'])
-            ? `<span class="tags has-addons m-1">
-                <span class="tag ${labelColor} shadow has-text-weight-bold">${event['category']}</span>
-                <span class="tag has-background-grey has-text-light shadow has-text-weight-bold">サーキット</span>
-            </span>`
-            : `<span class="tag m-1 ${labelColor} shadow has-text-weight-bold">${event['category']}</span>`;
-        // 大会ルールラベル
-        const compCate = (event['composition'] != "" && isCompetition(event['category'])) ?
-            `<span class="tag m-1 is-light shadow has-text-weight-bold">${event['composition']}</span>` : '';
-        // 詳細ありラベル
-        const detailLabel = createDetailLabel(event['article'], event['pickupSerial']);
-
-        // イベント画像
-        const imageArea = createImageDiv(event, i);
-
-        // 曜日クラス
-        const youbiColor = youbi === '(土)' ? "has-text-info-50" : youbi === '(日)' ? "has-text-danger-50" : "";
-        // イベントタイトル
-        const eventTitle = createTitle(event);
-        // イベントシリーズ
-        const seriesName = hasCircuit
-            ? `<a class="has-text-link" href="${getRelativePathToSiteRoot()}circuit/race/?cirid=${encodeURIComponent(event['circuitId'])}"><i class="las la-flag-checkered"></i> ${$('<span>').text(event['circuitName']).html()}</a>／`
-            : event['seriesName'] ? `<span class=""><i class="las la-scroll"></i> ${event['seriesName']}</span>／` : '';
-        // 主催（orgId があれば主催者ページへリンク）
-        const org = event['org'] ? (event['orgId'] ? `<a href="/organizer/?orgId=${encodeURIComponent(event['orgId'])}" class="has-text-link"><i class="las la-user"></i> ${event['org']}</a>` : `<i class="las la-user"></i> ${event['org']}`) : "";
-
-
-        // 個人・チーム構成
-        const composition = createComposition(
-            event['composition'], event['maxMember'], event['minMember'], event['rule']);
-
-        // 会場
-        const gMapLink = event['place'] ?
-            `<a class="has-text-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event['prefecture'] + ' ' + event['place'])}" target="_blank">${event['place']}</a>` : '';
-        const placeLink = `<p class="is-size-7 my-1">${createDefaultTagClass("会場")}${gMapLink}</p>`;
-        // ルール
-        const rule = isCompetition(event['category']) ?
-                `<p class="is-size-7 my-1">${createDefaultTagClass("ルール")}${composition} ${event['rule']}</p>` : '';
-        // 定員
-        const teamNum = isCompetition(event['category']) ?
-            `<p class="is-size-7 my-1">${createDefaultTagClass("定員")}${event['teamNum']}</p>` : '';
-        // エントリー開始
-        const entryStart = isCompetition(event['category']) ?
-            `<p class="is-size-7 my-1">${createDefaultTagClass("エントリー")}${event['entryStart']}</p>` : '';
-        // 参加費
-        const entryFee = `<p class="is-size-7 my-1">${createDefaultTagClass("参加費")}${event['entryFee']}</p>`;
-        // 備考
-        const remarks = createRemarksDiv(event, i);
-
-        // 更新日時の日付フォーマット
-        const updateDate = `${updateDateObj.getFullYear()}-${updateDateObj.getMonth() + 1}-${updateDateObj.getDate()}`;
-        const updateDateMsg = isUpdated || isNew ? `<span class="has-text-success">更新日: ${updateDate}</span>` : `更新日: ${updateDate}`;
-
-        const detailHref = getEventDetailHref(event);
-        // ソースボタン
-        const source = `<a href="${event['source']}" target="_blank" class="card-footer-item is-size-65 p-2 has-text-weight-bold">
-            <i class="las la-link"></i>ソース</a>`;
-        // Googleカレンダー登録ボタン
-        const gCalUrl = createGoogleCalendarLink(event['eventDate'], event['eventStart'],
-            event['eventEnd'], event['eventName'], event['article'] ? event['article'] : event['source']);
-        const gCalLink = `<a href="${gCalUrl}" target="_blank"
-            class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-plus-circle"></i>カレンダー</a>`;
-        // 記事リンクボタン
-        const articleLink = createArticleLink(event['article']);
-
-        container.find(`#date-${formattedDate} .date-events`).append(`
-            <div class="card filter-item ${dataTag} mb-3" data-tag="${dataTag}">
-                <div class="card-image">
-                    <div class="tag-overlay jaja-tags">
-                        ${prefecture}
-                        ${category}
-                        ${compCate}
-                        ${detailLabel}
-                    </div>
-                    ${imageArea}
-                </div>
-                <div class="card-content px-3 py-1">
-                    <div class="content">
-                        <span class="subtitle is-size-65 is-middle"><i class="lar la-calendar"></i> ${formattedDate} <span class="${youbiColor}">${youbi}</span> ${eventTime}</span>
-                        <p class="title is-5 mb-0 mt-1 has-text-link">${newEventIcon}${updateIcon}${eventTitle}</p>
-                        <p class="subtitle is-size-7 has-text-grey mb-2 mt-0">${seriesName}${org}</p>
-                        <div class="content">
-                            <p class="is-fullwidth has-text-primary is-size-65 jaja-display-click mb-1 has-text-weight-semibold">
-                                <span class="jaja-display-click-text">くわしくみる</span>
-                                <i class="las la-angle-right is-size-6 ml-2 pt-1 has-text-primary"></i></p>
-                            <div class="jaja-display-none jaja-display-target">
-                                <div class="jaja-event-card-detail-list py-1 pl-1 jaja-event-detail-border">
-                                    ${placeLink}
-                                    ${rule}
-                                    ${teamNum}
-                                    ${entryStart}
-                                    ${entryFee}
-                                    ${remarks}
-                                </div>
-                                <p class="is-size-8 has-text-grey mt-1">${updateDateMsg}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <footer class="card-footer">
-                    ${source}
-                    ${gCalLink}
-                    ${articleLink}
-                </footer>
-            </div>
-        `);
+        container.find(`#date-${formattedDate} .date-events`).append(createEventCardHtml(event, i));
     }
     // 最後の日付セクションを閉じる
     if (currentDate !== null) {
         container.append("</div></div>");
-    }
-}
-
-function createTitle(event) {
-    const detailHref = getEventDetailHref(event);
-    return `
-        <a class="text-" href="${detailHref}">${event['eventName']}${createAutoCreatedEventIcon(event)}</a>
-    `;
-}
-
-function createRemarksDiv(event, i) {
-    var isThereRemark = false;
-    var entryRemarks = '';
-    if (!event['entryRemarks']) { } else {
-        entryRemarks = event['entryRemarks'] + '<br>';
-        isThereRemark = true;
-    }
-    // 備考・メモ
-    var remarks = '';
-    if (!(event['remarks'])) { } else {
-        remarks = `${event['remarks']}`;
-        isThereRemark = true;
-    }
-    if (isThereRemark) {
-        return `
-            <div class="notification p-0 my-2 mx-1 is-size-7 has-background-white-ter">
-                <p class="p-2">${entryRemarks + remarks}</p>
-            </div>`;
-    } else {
-        return '';
-    }
-}
-
-function createDetailLabel(article, pickupSerial) {
-    if (article || pickupSerial) {
-        return `
-            <span class="tag m-1 is-warning shadow has-text-weight-bold">注目</span>
-        `;
-    } else {
-        return '';
     }
 }
 
@@ -409,11 +236,5 @@ function createGoogleMapLink(event) {
         `<a class="has-text-link"
             href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event['prefecture'] + ' ' + event['place'])}"
             target="_blank"> ${event['place']}</a>` : '';
-}
-
-
-
-function createDefaultTagClass(name) {
-    return `<span class="tag narrow mx-1 is-light p-1 has-text-weight-semibold">${name}</span>`;
 }
 

@@ -62,7 +62,7 @@ function getVideoDurationInSeconds(duration) {
  */
 async function createRecentVideos() {
     try {
-        const videos = await fetchRecentVideos(50);
+        const videos = await fetchRecentVideos(100);
         appendRecentVideos(videos);
     } catch (error) {
         console.error('Error fetching events:', error);
