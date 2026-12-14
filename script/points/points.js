@@ -7,7 +7,7 @@ $(async function () {
 
 function setupPointsMenuCards() {
     const menuItems = [
-        { title: 'OP大会ポイントランキングとは', href: 'https://blog.jajapatatas.com/entry/announce/pointsystem', image: '../asset/menu/point_howto.png', background: 'has-background-danger-90' },
+        { title: 'オープン大会ヒストリーの申請方法', href: 'https://blog.jajapatatas.com/entry/announce/pointsystem', image: '../asset/menu/point_howto.png', background: 'has-background-danger-90' },
         { title: '大会結果の一覧', href: './tournament/list/', image: '../asset/menu/point_result.png', background: 'has-background-danger-90' },
         { title: '25-26シーズンランキング', href: './rank/?season=2526', image: '../asset/menu/point_rank1.png', background: 'has-background-danger-90' },
         { title: '26-27シーズンランキング', href: './rank/?season=2627', image: '../asset/menu/point_rank2.png', background: 'has-background-danger-90' }

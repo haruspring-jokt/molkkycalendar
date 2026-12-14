@@ -16,7 +16,7 @@ function appendRankHeading(seasonKey) {
     $('#rank-subtitle').text(getSeasonRangeLabel(seasonKey));
     $('#breadcrumb-season-label').text(seasonLabel);
     $('#breadcrumb-season-label').attr('href', `./?season=${seasonKey}`);
-    document.title = `${getSeasonDisplayName(seasonKey)} ランキング｜モルックオープン大会ポイントランキング｜全国モルックカレンダー`;
+    document.title = `${getSeasonDisplayName(seasonKey)} ランキング｜モルックオープン大会ヒストリー｜全国モルックカレンダー`;
 }
 
 async function fetchRankStandings(seasonKey) {

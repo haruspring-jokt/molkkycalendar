@@ -388,7 +388,7 @@ function appendHeader() {
                     <a class="navbar-item has-text-light" href="${links.video}">動画・ライブ</a>
                     <a class="navbar-item has-text-light" href="${links.circuit}">サーキット型大会</a>
                     <a class="navbar-item has-text-light" href="${links.official}">公式大会</a>
-                    <a class="navbar-item has-text-light" href="${links.points}">ポイントランキング</a>
+                    <a class="navbar-item has-text-light" href="${links.points}">OP大会ヒストリー</a>
                     <div class="navbar-item has-dropdown is-hoverable">
                         <a class="navbar-link has-text-light">More</a>
                         <div class="navbar-dropdown">
@@ -468,7 +468,7 @@ function appendFooter() {
                 <li><a class="content ${textSize} ${textClass}" href="${links.video}">動画・ライブ</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.circuit}">サーキット型大会</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.official}">公式大会</a></li>
-                <li><a class="content ${textSize} ${textClass}" href="${links.points}">独自ポイントランキング</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.points}">OP大会ヒストリー</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2026}" target="_blank">過去のイベント 2026年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2025}" target="_blank">過去のイベント 2025年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2024}" target="_blank">過去のイベント 2024年版</a></li>
@@ -588,7 +588,7 @@ function appendCommonSiteLinks({ excludeMenuCards = false } = {}) {
             <p class="m-2">
                 <a class="" href="${addPath}"><button class="button is-danger is-fullwidth is-small">
                         <i class="las la-trophy has-text-light mx-1 is-size-5"></i>
-                        <span class="has-text-light">独自ポイントランキング</span></button></a>
+                        <span class="has-text-light">モルックオープン大会ヒストリー</span></button></a>
             </p>
             <p class="m-2">
                 <a class="" href="${JajaConstants.blog}" target="_blank"><button

@@ -23,7 +23,7 @@ function setupTopMenuCards() {
         { title: 'サーキット型大会', href: './circuit/list/', image: './asset/menu/circuit.png', background: 'has-background-primary-90' },
         { title: '動画・ライブ', href: './video/', image: './asset/menu/video.png', background: 'has-background-primary-90' },
         { title: '最近追加したイベント', href: './recent/', image: './asset/menu/recent.png', background: 'has-background-primary-90' },
-        { title: 'OP大会ポイントランキング', href: './points/', image: './asset/menu/points.png', background: 'has-background-danger-90' },
+        { title: 'モルックオープン大会ヒストリー【参加型】', href: './points/', image: './asset/menu/points.png', background: 'has-background-danger-90' },
     ];
     renderMenuCards('#top-menu', menuItems);
 }
