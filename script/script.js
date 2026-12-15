@@ -710,31 +710,39 @@ async function fetchNewEvents(isInit, param) {
             dataType: 'json'
         })
             .done(function (datas) {
+                // 日付範囲外のイベントも、カレンダーのリンク表示に使用する。
+                dateFilterCalendarEvents = datas;
+                refreshDateFilterCalendar();
                 const filteredDatas = datas.filter((event) => {
                     // ソートキーのチェック
                     const isCorrectSk = isInit ? event.sk.slice(0, 1) == "0" : true;
 
-                    // JST変換・0:00:00化
-                    const dateObj = new Date(event.eventDate);
-                    dateObj.setHours(dateObj.getHours() + 9);
-                    const eventDateZero = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-
-                    const fromDateObj = new Date(param['calendarFrom'] + "T00:00:00+09:00");
-                    const toDateObj = new Date(param['calendarTo'] + "T23:59:59+09:00");
+                    const eventDate = getEventDateInJapan(event);
 
                     const isPrefectureMatch = param['prefecture'] === "00" || isEqualsPrefectureCodeAndName(param['prefecture'], event.prefecture);
 
-                    return isCorrectSk
-                        && eventDateZero >= fromDateObj
-                        && eventDateZero <= toDateObj
+                    return isCorrectSk && eventDate && param['calendarFrom'] && param['calendarTo']
+                        && eventDate >= param['calendarFrom']
+                        && eventDate <= param['calendarTo']
                         && isPrefectureMatch;
                 });
                 resolve(filteredDatas);
             })
             .fail(function (jqXHR, textStatus, errorThrown) {
+                // 古いデータを使わず、カレンダーにも取得失敗を表示する。
+                dateFilterCalendarEvents = null;
+                refreshDateFilterCalendar();
                 reject(new Error(`Failed to fetch events: ${textStatus}`));
             });
     });
+}
+
+/** 開催日時を日本時間の yyyy-MM-dd に変換する。不正な日時は空文字を返す。 */
+function getEventDateInJapan(event) {
+    const eventTime = new Date(event.eventDate).getTime();
+    return Number.isNaN(eventTime)
+        ? ''
+        : new Date(eventTime + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 /** 主催者IDに一致する主催者情報を取得する。 */
@@ -1019,6 +1027,8 @@ function categoryFilterEvent() {
             });
         }
         localStorage.setItem('categoryFilter', categoryNum);
+        // 種類の変更に合わせて、リンク可能な日付を更新する。
+        refreshDateFilterCalendar();
     });
 }
 
@@ -1053,6 +1063,115 @@ function resetCommonCategoryFilter() {
 function initCommonDateFilter() {
     resetCommonDateFilter(false);
     dateChangeEvent();
+    initDateFilterCalendar();
+}
+
+let dateFilterCalendarMonth; // 現在表示している月
+let dateFilterCalendarEvents = null; // 取得した全イベント。null は未取得または取得失敗
+
+/** 表示中の月を、現在のイベントとフィルター条件で再描画する。 */
+function refreshDateFilterCalendar() {
+    if (dateFilterCalendarMonth) {
+        renderDateFilterCalendar(dateFilterCalendarMonth);
+    }
+}
+
+/** 指定した月のカレンダーと、その月のイベントへの日付リンクを描画する。 */
+function renderDateFilterCalendar(monthDate) {
+    if (!$('.jaja-calendar-date-picker-wrapper').length) {
+        return;
+    }
+    dateFilterCalendarMonth = monthDate;
+    const viewYear = monthDate.getFullYear();
+    const viewMonth = monthDate.getMonth();
+    // 月曜日を先頭として、月初の空欄と末尾の空欄を含むセル数を求める。
+    const firstWeekday = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+    const fromDate = $('.filter-calendar-from').val();
+    const selectedDate = fromDate === $('.filter-calendar-to').val() ? fromDate : '';
+    const area = $('.filter-area').val() || '00';
+    const category = localStorage.getItem('categoryFilter') || '0';
+    // 日付範囲には依存せず、エリアと種類に一致するイベントの開催日を集める。
+    const eventDates = new Set((dateFilterCalendarEvents || [])
+        .filter(event => (area === '00' || isEqualsPrefectureCodeAndName(area, event.prefecture))
+            && (category === '0' || createDataTag(event).includes(`event-tag-${category}`)))
+        .map(getEventDateInJapan));
+    const allDays = [];
+
+    for (let index = 0; index < totalCells; index++) {
+        const day = index - firstWeekday + 1;
+        if (day >= 1 && day <= daysInMonth) {
+            const dateString = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const isSelected = dateString === selectedDate;
+            // イベントがある日はセル全体をリンクにし、ない日は文字だけを表示する。
+            const content = eventDates.has(dateString)
+                ? `<a href="#filter-top" class="jaja-calendar-day-link is-block p-1" data-calendar-date="${dateString}"
+                        aria-label="${viewYear}年${viewMonth + 1}月${day}日のイベント"${isSelected ? ' aria-current="date"' : ''}>${day}</a>`
+                : `<span class="is-block p-1">${day}</span>`;
+            allDays.push(`<td class="has-text-centered p-0${isSelected ? ' has-background-primary-90' : ''}">${content}</td>`);
+        } else {
+            allDays.push('<td></td>');
+        }
+    }
+
+    // 7日ずつまとめて週の行を作る。
+    const calendarRows = [];
+    for (let index = 0; index < allDays.length; index += 7) {
+        calendarRows.push(`<tr>${allDays.slice(index, index + 7).join('')}</tr>`);
+    }
+
+    $('.jaja-calendar-date-picker-wrapper').html(`
+        <div class="box p-3 mb-4">
+            <p class="has-text-centered mb-2" aria-live="polite">${viewYear}年${viewMonth + 1}月</p>
+            <table class="table is-bordered is-fullwidth is-narrow is-size-7 mb-2" style="table-layout: fixed;">
+                <thead>
+                    <tr>
+                        ${['月', '火', '水', '木', '金', '土', '日'].map(day => `<th scope="col" class="has-text-centered">${day}</th>`).join('')}
+                    </tr>
+                </thead>
+                <tbody>${calendarRows.join('')}</tbody>
+            </table>
+            <div class="level is-mobile mb-0">
+                <div class="level-left"><button type="button" class="button is-ghost is-small jaja-calendar-month-nav" data-offset="-1" aria-label="前の月">« 前月</button></div>
+                <div class="level-item"><button type="button" class="button is-ghost is-small jaja-calendar-today">今日</button></div>
+                <div class="level-right"><button type="button" class="button is-ghost is-small jaja-calendar-month-nav" data-offset="1" aria-label="次の月">次月 »</button></div>
+            </div>
+            ${dateFilterCalendarEvents === null ? '<p class="has-text-danger is-size-7" role="status">イベント情報を取得できませんでした。</p>' : ''}
+        </div>`);
+}
+
+/** 日付入力の値から年月を取り出し、その月を表示する。 */
+function showDateFilterCalendarMonth(dateString) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+        return;
+    }
+    const [year, month] = dateString.split('-').map(Number);
+    renderDateFilterCalendar(new Date(year, month - 1, 1));
+}
+
+/** カレンダーを初期表示し、月移動と日付選択の操作を登録する。 */
+function initDateFilterCalendar() {
+    const wrapper = $('.jaja-calendar-date-picker-wrapper');
+    showDateFilterCalendarMonth($('.filter-calendar-from').val());
+    wrapper.on('click', '.jaja-calendar-month-nav', function () {
+        const offset = Number($(this).data('offset'));
+        renderDateFilterCalendar(new Date(dateFilterCalendarMonth.getFullYear(), dateFilterCalendarMonth.getMonth() + offset, 1));
+    });
+    wrapper.on('click', '.jaja-calendar-today', function () {
+        // 絞り込み条件は変えず、表示する月だけを現在の月に戻す。
+        const today = new Date();
+        renderDateFilterCalendar(new Date(today.getFullYear(), today.getMonth(), 1));
+    });
+    wrapper.on('click', '.jaja-calendar-day-link', async function (event) {
+        event.preventDefault();
+        const selectedDate = $(this).attr('data-calendar-date');
+        // 開始日と終了日を同日にして、選択した日のイベントに絞り込む。
+        $('.filter-calendar-from').val(selectedDate);
+        $('.filter-calendar-to').val(selectedDate);
+        showDateFilterCalendarMonth(selectedDate);
+        await updateEvents();
+    });
 }
 
 /**
@@ -1064,14 +1183,12 @@ function dateChangeEvent() {
         const fromDate = new Date($(this).val());
         const diffDays = parseInt(localStorage.getItem('dateFilterDiff')) || 30;
 
-        // diffDays後の日付を計算
         const toDate = new Date(fromDate);
         toDate.setDate(fromDate.getDate() + diffDays);
 
-        // toの日付を更新
         const toDateString = toDate.toISOString().split('T')[0];
         $('.filter-calendar-to').val(toDateString);
-        // イベントを再取得
+        showDateFilterCalendarMonth($(this).val());
         await updateEvents();
     });
     // toの日付が変更された時のイベントハンドラ
@@ -1080,6 +1197,7 @@ function dateChangeEvent() {
         const toDate = new Date($(this).val());
         const diffDays = Math.floor((toDate - fromDate) / (1000 * 60 * 60 * 24));
         localStorage.setItem('dateFilterDiff', diffDays.toString());
+        showDateFilterCalendarMonth($(this).val());
 
         await updateEvents();
     });
@@ -1100,6 +1218,7 @@ function resetCommonDateFilter(isForceReset) {
     const toDate = new Date($('.filter-calendar-to').val());
     const diffDays = Math.floor((toDate - fromDate) / (1000 * 60 * 60 * 24));
     localStorage.setItem('dateFilterDiff', diffDays.toString());
+    showDateFilterCalendarMonth(dateParam['from']);
 }
 
 /**
@@ -1157,6 +1276,7 @@ function areaFilterEvent() {
     $('.filter-area').on('change', async function () {
         // ローカルストレージに選択したエリアフィルタを保存
         localStorage.setItem('areaFilter', $(this).val());
+        refreshDateFilterCalendar();
         await updateEvents();
     });
 }
