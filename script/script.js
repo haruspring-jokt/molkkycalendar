@@ -578,6 +578,13 @@ function appendCommonPointsInfoForm() {
                         <i class="las la-question mx-1 is-size-5"></i>申請方法について</button></a>
             </p>
         `);
+    $('.jaja-calendar-points-info-form[data-show-contact]').append(`
+            <p class="m-2">
+                <a href="${JajaConstants.formOther}" target="_blank"><button
+                        class="button is-dark is-fullwidth is-small is-outlined">
+                        <i class="las la-file-upload mx-1 is-size-5"></i>その他各種お問い合わせ</button></a>
+            </p>
+        `);
 }
 
 /** カレンダーに共通の関連サイトへのリンクを追加する。 */
@@ -1106,7 +1113,7 @@ function renderDateFilterCalendar(monthDate) {
             const isSelected = dateString === selectedDate;
             // イベントがある日はセル全体をリンクにし、ない日は文字だけを表示する。
             const content = eventDates.has(dateString)
-                ? `<a href="#filter-top" class="jaja-calendar-day-link is-block p-1" data-calendar-date="${dateString}"
+                ? `<a href="#${$('.jaja-calendar-date-picker-wrapper').attr('data-events-target')}" class="jaja-calendar-day-link is-block p-1" data-calendar-date="${dateString}"
                         aria-label="${viewYear}年${viewMonth + 1}月${day}日のイベント"${isSelected ? ' aria-current="date"' : ''}>${day}</a>`
                 : `<span class="is-block p-1">${day}</span>`;
             allDays.push(`<td class="has-text-centered p-0${isSelected ? ' has-background-primary-90' : ''}">${content}</td>`);
@@ -1123,7 +1130,14 @@ function renderDateFilterCalendar(monthDate) {
 
     $('.jaja-calendar-date-picker-wrapper').html(`
         <div class="box p-3 mb-4">
-            <p class="has-text-centered mb-2" aria-live="polite">${viewYear}年${viewMonth + 1}月</p>
+            <div class="mb-2" style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;">
+                <div><button type="button" class="button is-ghost is-small px-1 jaja-calendar-month-nav" style="font-size: 0.65rem;" data-offset="-1" aria-label="前の月">« 前月</button></div>
+                <p class="has-text-centered is-size-7 mb-0" aria-live="polite">${viewYear}年${String(viewMonth + 1).padStart(2, '0')}月</p>
+                <div class="is-flex is-justify-content-flex-end">
+                    <button type="button" class="button is-ghost is-small px-1 jaja-calendar-today" style="font-size: 0.65rem;">今日</button>
+                    <button type="button" class="button is-ghost is-small px-1 jaja-calendar-month-nav" style="font-size: 0.65rem;" data-offset="1" aria-label="次の月">次月 »</button>
+                </div>
+            </div>
             <table class="table is-bordered is-fullwidth is-narrow is-size-7 mb-2" style="table-layout: fixed;">
                 <thead>
                     <tr>
@@ -1132,11 +1146,6 @@ function renderDateFilterCalendar(monthDate) {
                 </thead>
                 <tbody>${calendarRows.join('')}</tbody>
             </table>
-            <div class="level is-mobile mb-0">
-                <div class="level-left"><button type="button" class="button is-ghost is-small jaja-calendar-month-nav" data-offset="-1" aria-label="前の月">« 前月</button></div>
-                <div class="level-item"><button type="button" class="button is-ghost is-small jaja-calendar-today">今日</button></div>
-                <div class="level-right"><button type="button" class="button is-ghost is-small jaja-calendar-month-nav" data-offset="1" aria-label="次の月">次月 »</button></div>
-            </div>
             ${dateFilterCalendarEvents === null ? '<p class="has-text-danger is-size-7" role="status">イベント情報を取得できませんでした。</p>' : ''}
         </div>`);
 }
@@ -1171,6 +1180,7 @@ function initDateFilterCalendar() {
         $('.filter-calendar-to').val(selectedDate);
         showDateFilterCalendarMonth(selectedDate);
         await updateEvents();
+        window.smoothScroll(wrapper.attr('data-events-target'));
     });
 }
 
