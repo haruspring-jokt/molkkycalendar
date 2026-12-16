@@ -24,6 +24,7 @@ function setupTopMenuCards() {
         { title: '動画・ライブ', href: './video/', image: './asset/menu/video.png', background: 'has-background-primary-90' },
         { title: '最近追加したイベント', href: './recent/', image: './asset/menu/recent.png', background: 'has-background-primary-90' },
         { title: 'モルックオープン大会ヒストリー【参加型】', href: './points/', image: './asset/menu/points.png', background: 'has-background-danger-90' },
+        { title: '画像ジェネレーター', href: 'https://tulos.jajapatatas.com/', image: './asset/menu/tulos.png', background: 'jaja-menu-tulos', textColor: 'has-text-light' },
     ];
     renderMenuCards('#top-menu', menuItems);
 }

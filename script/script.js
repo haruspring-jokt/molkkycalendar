@@ -48,18 +48,18 @@ function renderCalendarNavigation() {
 
 /** メニューカードを表示する。 */
 function renderMenuCards(selector, menuItems) {
-    $(selector).html(menuItems.map(({ title, href, image, background }) => {
+    $(selector).html(menuItems.map(({ title, href, image, background, textColor = '' }) => {
         const externalLink = new URL(href, location.href).origin !== location.origin;
         return `
         <a class="column is-half" href="${href}"${externalLink ? ' target="_blank" rel="noopener noreferrer"' : ''}>
             <div class="card">
                 <div class="card-image">
-                    <figure class="image is-3by1">
+                    <figure class="image is-3by1 jaja-menu-image">
                         <img src="${image}" alt="" style="object-fit: cover;">
                     </figure>
                 </div>
                 <div class="card-content px-3 pt-2 pb-3 ${background}">
-                    <p class="title is-size-6">${title}${externalLink ? ' <i class="las la-external-link-alt" aria-hidden="true"></i>' : ''}</p>
+                    <p class="title is-size-6 ${textColor}">${title}${externalLink ? ' <i class="las la-external-link-alt" aria-hidden="true"></i>' : ''}</p>
                 </div>
             </div>
         </a>
@@ -349,6 +349,7 @@ function appendHeader() {
         twitter: JajaConstants.twitter,
         youtube: JajaConstants.youtube,
         suzuri: JajaConstants.suzuri,
+        tulos: JajaConstants.tulos,
         archive2026: JajaConstants.archive2026,
         archive2025: JajaConstants.archive2025,
         archive2024: JajaConstants.archive2024,
@@ -384,22 +385,23 @@ function appendHeader() {
             <div id="navbarBasicExample" class="navbar-menu">
                 <div class="navbar-start">
                     <a class="navbar-item has-text-light" href="${links.recent}">新規イベント</a>
-                    <a class="navbar-item has-text-light" href="${links.simple}">シンプル版</a>
-                    <a class="navbar-item has-text-light" href="${links.video}">動画・ライブ</a>
-                    <a class="navbar-item has-text-light" href="${links.circuit}">サーキット型大会</a>
-                    <a class="navbar-item has-text-light" href="${links.official}">公式大会</a>
                     <a class="navbar-item has-text-light" href="${links.points}">OP大会ヒストリー</a>
+                    <a class="navbar-item has-text-light" href="${links.tulos}">画像作成</a>
                     <div class="navbar-item has-dropdown is-hoverable">
                         <a class="navbar-link has-text-light">More</a>
                         <div class="navbar-dropdown">
                             <a class="navbar-item has-text-primary-50" href="${links.jajablog}" target="_blank">全国モルックカレンダーニュースブログ</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.official}" target="_blank">公式大会</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.circuit}" target="_blank">サーキット型大会</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.simple}" target="_blank">シンプル版</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.video}" target="_blank">動画・ライブ</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.formFormat}" target="_blank">掲載申請フォーム</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.formFree}" target="_blank">掲載申請フォーム（フリーフォーマット）</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.formOther}" target="_blank">その他お問い合わせ</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2026}" target="_blank">過去のイベント 2026年版</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2025}" target="_blank">過去のイベント 2025年版</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2024}" target="_blank">過去のイベント 2024年版</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2023}" target="_blank">過去のイベント 2023年版</a>
-                            <a class="navbar-item has-text-primary-50" href="${links.formFormat}" target="_blank">掲載申請フォーム</a>
-                            <a class="navbar-item has-text-primary-50" href="${links.formFree}" target="_blank">掲載申請フォーム（フリーフォーマット）</a>
-                            <a class="navbar-item has-text-primary-50" href="${links.formOther}" target="_blank">その他お問い合わせ</a>
                         </div>
                     </div>
                 </div>
@@ -438,6 +440,7 @@ function appendFooter() {
         twitter: JajaConstants.twitter,
         youtube: JajaConstants.youtube,
         suzuri: JajaConstants.suzuri,
+        tulos: JajaConstants.tulos,
         archive2026: JajaConstants.archive2026,
         archive2025: JajaConstants.archive2025,
         archive2024: JajaConstants.archive2024,
@@ -469,6 +472,7 @@ function appendFooter() {
                 <li><a class="content ${textSize} ${textClass}" href="${links.circuit}">サーキット型大会</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.official}">公式大会</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.points}">OP大会ヒストリー</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.tulos}">モルック画像ジェネレーター</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2026}" target="_blank">過去のイベント 2026年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2025}" target="_blank">過去のイベント 2025年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2024}" target="_blank">過去のイベント 2024年版</a></li>

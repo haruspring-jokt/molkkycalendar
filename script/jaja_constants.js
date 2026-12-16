@@ -15,6 +15,10 @@ class JajaConstants {
     static get blog() {
         return "https://blog.jajapatatas.com/";
     }
+    /** TULOSのURLを返す。 */
+    static get tulos() {
+        return "https://tulos.jajapatatas.com/";
+    }
     /** 2026年版イベント一覧のURLを返す。 */
     static get archive2026() {
         return "https://docs.google.com/spreadsheets/d/1_YkA48QMmdshBVWfGWFppTWsTlFJfpct1-lyhgob7X8";

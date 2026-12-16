@@ -21588,6 +21588,14 @@ ul.jaja-list-style-none {
   list-style: none;
 }
 
+.image.is-3by1.jaja-menu-image {
+  aspect-ratio: 30/7;
+}
+
+.jaja-menu-tulos {
+  background-color: #df8968;
+}
+
 .jaja-event-detail-border {
   border-inline-start-width: 2px;
   border-inline-start-style: solid;

@@ -10,7 +10,8 @@ function setupPointsMenuCards() {
         { title: 'オープン大会ヒストリーの申請方法', href: 'https://blog.jajapatatas.com/entry/announce/pointsystem', image: '../asset/menu/point_howto.png', background: 'has-background-danger-90' },
         { title: '大会結果の一覧', href: './tournament/list/', image: '../asset/menu/point_result.png', background: 'has-background-danger-90' },
         { title: '25-26シーズンランキング', href: './rank/?season=2526', image: '../asset/menu/point_rank1.png', background: 'has-background-danger-90' },
-        { title: '26-27シーズンランキング', href: './rank/?season=2627', image: '../asset/menu/point_rank2.png', background: 'has-background-danger-90' }
+        { title: '26-27シーズンランキング', href: './rank/?season=2627', image: '../asset/menu/point_rank2.png', background: 'has-background-danger-90' },
+        { title: '画像ジェネレーター', href: 'https://tulos.jajapatatas.com/', image: '../asset/menu/tulos.png', background: 'jaja-menu-tulos', textColor: 'has-text-light' }
     ];
     renderMenuCards('#points-menu', menuItems);
 }
