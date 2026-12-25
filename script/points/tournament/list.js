@@ -31,6 +31,7 @@ async function fetchTournamentList() {
 function initTournamentListFilter() {
     createTournamentAreaFilter();
     $('input[name="filter-play-type"]').on('change', updateTournamentList);
+    $('.filter-calendar-from, .filter-calendar-to').on('change', updateTournamentList);
     $('.filter-yearmonth').on('change', updateTournamentList);
     $('.filter-series').on('change', updateTournamentList);
     $('.filter-season').on('change', updateTournamentList);
@@ -100,6 +101,15 @@ function populateTournamentYearMonthFilter(datas) {
 
 // 日付文字列からYYYY-MM形式の年月を取得する。
 function getYearMonth(dateValue) {
+    const eventDate = getTournamentDateJst(dateValue);
+    if (!eventDate) {
+        return '';
+    }
+    return eventDate.slice(0, 7);
+}
+
+// 大会日を日本時間のYYYY-MM-DD形式で取得する。
+function getTournamentDateJst(dateValue) {
     if (!dateValue) {
         return '';
     }
@@ -107,9 +117,14 @@ function getYearMonth(dateValue) {
     if (Number.isNaN(date.getTime())) {
         return '';
     }
-    const year = date.getFullYear();
-    const month = ('00' + (date.getMonth() + 1)).slice(-2);
-    return `${year}-${month}`;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).formatToParts(date);
+    const dateParts = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
 }
 
 // 現在のシーズンを表す文字列を返す。
@@ -199,6 +214,8 @@ async function updateTournamentList() {
 function getFilteredTournamentData() {
     const selectedArea = $('.filter-area').val() || '00';
     const selectedPlayType = $('input[name="filter-play-type"]:checked').val() || 'all';
+    const selectedDateFrom = $('.filter-calendar-from').val() || '';
+    const selectedDateTo = $('.filter-calendar-to').val() || '';
     const selectedYearMonth = $('.filter-yearmonth').val() || '';
     const selectedSeriesId = $('.filter-series').val() || '';
     const selectedSeason = $('.filter-season').val() || '';
@@ -219,8 +236,17 @@ function getFilteredTournamentData() {
             }
         }
 
+        const eventDate = getTournamentDateJst(data.event_date);
+        if ((selectedDateFrom || selectedDateTo) && !eventDate) {
+            return false;
+        }
+        if ((selectedDateFrom && eventDate < selectedDateFrom)
+            || (selectedDateTo && eventDate > selectedDateTo)) {
+            return false;
+        }
+
         if (selectedYearMonth) {
-            if (getYearMonth(data.event_date) !== selectedYearMonth) {
+            if (!eventDate || getYearMonth(data.event_date) !== selectedYearMonth) {
                 return false;
             }
         }
@@ -337,7 +363,7 @@ function appendTournamentList(datas) {
                     ${seriesTagHTML}
                 </td>
                 <td class="is-middle">
-                    ${new Date(info.event_date).toLocaleDateString()}
+                    ${getTournamentDateJst(info.event_date).replace(/-/g, '/')}
                 </td>
                 <td class="is-middle">
                     ${position1HTML}
