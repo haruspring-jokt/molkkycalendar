@@ -4,6 +4,9 @@ $(async function () {
     createRecentVideos();
 });
 
+let videoTypeFilter = 'all';
+let recentVideoList = [];
+
 function appendVideoPageCommonParts() {
     appendCommonEventInfoForm();
     appendCommonSiteLinks();
@@ -12,7 +15,7 @@ function appendVideoPageCommonParts() {
 
 function initVideoFilter() {
     $('.video-type-filter').click(function () {
-        const filter = $(this).data('video-filter');
+        videoTypeFilter = $(this).data('video-filter');
         $('.video-type-filter')
             .removeClass('is-primary')
             .addClass('is-light')
@@ -22,7 +25,7 @@ function initVideoFilter() {
             .addClass('is-primary')
             .attr('aria-pressed', 'true');
 
-        applyVideoFilter(filter);
+        applyVideoFilter(videoTypeFilter);
     });
 }
 
@@ -62,11 +65,43 @@ function getVideoDurationInSeconds(duration) {
  */
 async function createRecentVideos() {
     try {
-        const videos = await fetchRecentVideos(100);
-        appendRecentVideos(videos);
+        recentVideoList = await fetchRecentVideos();
+        appendRecentVideos(recentVideoList.slice(0, 100));
+        initDateFilterCalendar({
+            initialDate: getEventDateInJapan({ eventDate: new Date().toISOString() }),
+            eventDates: new Set(recentVideoList
+                .map(video => getEventDateInJapan({ eventDate: video.uoload_date }))
+                .filter(Boolean)),
+            selectedDate: '',
+            itemLabel: '動画・ライブ',
+            clearLabel: '日付選択を解除',
+            onDateSelect: showVideosForDate,
+            onClear: showRecentVideos,
+            skipEventUpdate: true,
+            scrollTarget: 'videos',
+        });
     } catch (error) {
         console.error('Error fetching events:', error);
     }
+}
+
+function showVideosForDate(date) {
+    const [year, month, day] = date.split('-').map(Number);
+    $('#videos-title').text('この日の動画・ライブ');
+    $('#videos-subtitle').html(
+        `${year}年${month}月${day}日に投稿・配信された動画・ライブの一覧 <a href="https://docs.google.com/forms/d/e/1FAIpQLSdPBFs0j5rdDV8-NAwpTcJeHu7vAXMKZSLewAdbAKnwCl_UYA/viewform?usp=publish-editor" target="_blank" class="has-text-weight-bold">掲載チャンネル追加の依頼はこちらまで</a>`
+    );
+    renderVideoList(recentVideoList.filter(video =>
+        getEventDateInJapan({ eventDate: video.uoload_date }) === date
+    ));
+}
+
+function showRecentVideos() {
+    $('#videos-title').text('モルック動画・ライブ');
+    $('#videos-subtitle').html(
+        '最近投稿された動画やライブ配信を表示 <a href="https://docs.google.com/forms/d/e/1FAIpQLSdPBFs0j5rdDV8-NAwpTcJeHu7vAXMKZSLewAdbAKnwCl_UYA/viewform?usp=publish-editor" target="_blank" class="has-text-weight-bold">掲載チャンネル追加の依頼はこちらまで</a>'
+    );
+    renderVideoList(recentVideoList.slice(0, 100));
 }
 
 /**
@@ -74,6 +109,11 @@ async function createRecentVideos() {
  * @param {} videos 
  */
 function appendRecentVideos(videos) {
+    renderVideoList(videos);
+}
+
+function renderVideoList(videos) {
+    $('#recent-videos tbody').empty();
     videos.sort((a, b) => b['uoload_date'] - a['uoload_date']);
 
     for (const i in videos) {
@@ -84,8 +124,7 @@ function appendRecentVideos(videos) {
         const rowClass = isShort ? 'short-video' : '';
 
         // Format upload_date to JST (UTC+9) in yyyy-MM-dd format
-        const uploadDate = new Date(new Date(video.uoload_date).getTime() + 9 * 60 * 60 * 1000);
-        const formattedDate = `${uploadDate.getFullYear()}-${String(uploadDate.getMonth() + 1).padStart(2, '0')}-${String(uploadDate.getDate()).padStart(2, '0')}`;
+        const formattedDate = getEventDateInJapan({ eventDate: video.uoload_date });
 
         $('#recent-videos').append(
             `<tr class="${rowClass}">
@@ -103,5 +142,5 @@ function appendRecentVideos(videos) {
             </tr>`
         );
     }
-
+    applyVideoFilter(videoTypeFilter);
 }

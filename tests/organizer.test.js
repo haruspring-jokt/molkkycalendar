@@ -43,6 +43,10 @@ function createPage() {
     const context = {
         $,
         getEventDetailHref: () => '#',
+        getEventDateInJapan: event => {
+            const time = new Date(event.eventDate).getTime();
+            return Number.isNaN(time) ? '' : new Date(time + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        },
         createImageDiv: () => '',
         createGoogleCalendarLink: () => '#',
         createArticleLink: () => '',
@@ -127,7 +131,7 @@ test('主催者の開催予定、終了済み、大会結果をボタンで切�
     const pastSection = elements['#organizer-past-section'];
     const tournamentsSection = elements['#organizer-tournaments-section'];
     assert.match(elements['#organizer-page-content'].html, /開催予定<\/button>[\s\S]*終了済み<\/button>[\s\S]*大会結果<\/button>/);
-    assert.match(elements['#organizer-page-content'].html, /これから開催予定のイベント \(1件\)[\s\S]*過去のイベント \(1件\)/);
+    assert.match(elements['#organizer-page-content'].html, /これから開催予定のイベント \(<span id="organizer-upcoming-count">1<\/span>件\)[\s\S]*過去のイベント \(<span id="organizer-past-count">1<\/span>件\)/);
     assert.match(elements['#organizer-events-upcoming'].html, /開催予定の大会/);
     assert.match(elements['#organizer-events-past'].html, /終了済みの大会/);
 

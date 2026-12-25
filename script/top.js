@@ -12,9 +12,12 @@ $(async function () {
     initDateFilter();
     initCategoryFilter();
     if ($('#recent-videos').length) {
-        createRecentVideos();
+        topRecentVideosPromise = createRecentVideos();
     }
 });
+
+let topRecentVideos = [];
+let topRecentVideosPromise = Promise.resolve();
 
 function setupTopMenuCards() {
     const menuItems = [
@@ -63,7 +66,9 @@ function initCategoryFilter() {
  * 日付フィルタの設定
  */
 function initDateFilter() {
-    initCommonDateFilter();
+    initCommonDateFilter({
+        onDateSelect: showVideosForDate,
+    });
 }
 
 /**
@@ -78,11 +83,24 @@ function createAreaFilter() {
  */
 async function createRecentVideos() {
     try {
-        const videos = await fetchRecentVideos(20);
-        appendRecentVideos(videos);
+        topRecentVideos = await fetchRecentVideos();
+        appendRecentVideos(topRecentVideos.slice(0, 20));
     } catch (error) {
         console.error('Error fetching events:', error);
     }
+}
+
+async function showVideosForDate(date) {
+    await topRecentVideosPromise;
+    const [year, month, day] = date.split('-').map(Number);
+    $('#videos-title').text('この日の動画・ライブ');
+    $('#videos-subtitle').html(
+        `${year}年${month}月${day}日に投稿・配信された動画・ライブの一覧 <a href="https://docs.google.com/forms/d/e/1FAIpQLSdPBFs0j5rdDV8-NAwpTcJeHu7vAXMKZSLewAdbAKnwCl_UYA/viewform?usp=publish-editor" target="_blank" class="has-text-weight-bold">掲載チャンネル追加の依頼はこちらまで</a>`
+    );
+    $('#recent-videos tbody').empty();
+    appendRecentVideos(topRecentVideos.filter(video =>
+        getEventDateInJapan({ eventDate: video.uoload_date }) === date
+    ));
 }
 
 /**
@@ -90,12 +108,18 @@ async function createRecentVideos() {
  * @param {boolean} isInit 
  * @param {json} param 
  */
+let topEventRequestId = 0;
+
 async function fetchTopPageEvents(isInit, param) {
+    const requestId = ++topEventRequestId;
     try {
         const events = await fetchNewEvents(isInit, param);
-        appendEvents(events);
+        if (requestId === topEventRequestId) appendEvents(events);
     } catch (error) {
         console.error('Error fetching events:', error);
+        if (requestId === topEventRequestId) {
+            $('#events').html('<p class="has-text-danger" role="status">イベント情報を取得できませんでした。</p>');
+        }
     }
 }
 
@@ -128,8 +152,7 @@ function appendRecentVideos(videos) {
         const video = videos[i];
 
         // Format upload_date to JST (UTC+9) in yyyy-MM-dd format
-        const uploadDate = new Date(new Date(video.uoload_date).getTime() + 9 * 60 * 60 * 1000);
-        const formattedDate = `${uploadDate.getFullYear()}-${String(uploadDate.getMonth() + 1).padStart(2, '0')}-${String(uploadDate.getDate()).padStart(2, '0')}`;
+        const formattedDate = getEventDateInJapan({ eventDate: video.uoload_date });
 
         $('#recent-videos').append(
             `<tr class="">
@@ -159,7 +182,7 @@ function appendEvents(events, target = '#events', descending = false) {
     let currentDate = null;
     let dateList = [];
 
-    events.sort((a, b) => descending ? b['sortKey'] - a['sortKey'] : a['sortKey'] - b['sortKey']);
+    events.sort((a, b) => descending ? compareEventDates(b, a) : compareEventDates(a, b));
     // 最初に日付のリストを作成
     events.forEach(event => {
         const eventDate = new Date(event.eventDate);

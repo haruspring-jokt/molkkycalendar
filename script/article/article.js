@@ -15,26 +15,20 @@ async function initEventDetailPage(serial) {
         appendEventDetail(events[0]);
     } catch (error) {
         console.error(error);
-        appendEventNotFound();
+        $('#event-detail-content').append('<p class="has-text-danger" role="status">イベント情報を取得できませんでした。</p>');
     }
 }
 
 async function fetchEventDetail(serial) {
-    const publicUrl = JajaConstants.molkkyCalendarStorage.events;
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: publicUrl,
-            type: 'GET',
-            dataType: 'json'
-        }).done(function (datas) {
-            const filteredDatas = datas.filter((event) => {
-                return String(event.serial ?? event.id ?? event.event_id ?? event.eventId ?? '') === String(serial || '');
-            });
-            resolve(filteredDatas);
-        }).fail(function (jqXHR, textStatus, errorThrown) {
-            reject(new Error(`Failed to fetch event detail: ${textStatus}`));
-        });
-    });
+    if (!serial) return [];
+    const matches = events => events.filter(event => String(getEventIdentifier(event)) === String(serial));
+    let found = matches(await fetchEventJson());
+    if (found.length) return found;
+    for (const year of getPastEventYears(JajaConstants.molkkyCalendarStorage.firstEventYear)) {
+        found = matches(await fetchEventJson(year));
+        if (found.length) return found;
+    }
+    return [];
 }
 
 function appendEventNotFound() {

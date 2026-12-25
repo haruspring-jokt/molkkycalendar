@@ -240,14 +240,7 @@ async function checkImmediateEventAuth(secretKey, callbacks) {
 
 /** 指定した主催者のイベントを開催日の新しい順に取得する。 */
 async function fetchImmediateOrganizerEvents(organizerId) {
-    const response = await fetch(JajaConstants.molkkyCalendarStorage.events);
-    if (!response.ok) {
-        throw new Error(`events.json returned HTTP ${response.status}.`);
-    }
-    const events = await response.json();
-    if (!Array.isArray(events)) {
-        throw new Error('events.json has an invalid format.');
-    }
+    const events = await fetchEventsForYears(getPastEventYears(JajaConstants.molkkyCalendarStorage.firstEventYear));
 
     return events
         .filter((event) => event

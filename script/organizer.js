@@ -19,34 +19,35 @@ async function initOrganizerPage(orgId) {
             return;
         }
 
-        const events = await fetchEventsByOrgId(orgId);
-        const sortedEvents = events.slice();
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const upcoming = sortedEvents
-            .filter((event) => {
-                const eventDate = new Date(event['eventDate']);
-                eventDate.setHours(0, 0, 0, 0);
-                return eventDate >= today;
-            })
-            .sort((a, b) => new Date(a['eventDate']) - new Date(b['eventDate']));
-
-        const past = sortedEvents
-            .filter((event) => {
-                const eventDate = new Date(event['eventDate']);
-                eventDate.setHours(0, 0, 0, 0);
-                return eventDate < today;
-            })
-            .sort((a, b) => new Date(b['eventDate']) - new Date(a['eventDate']));
-
-        appendOrganizerHeader(organizer, upcoming.length, past.length);
-        appendOrganizerEventSections(upcoming, past);
-        await loadOrganizerTournaments(orgId);
+        appendOrganizerHeader(organizer);
+        appendOrganizerEventSections([], []);
+        const tournaments = loadOrganizerTournaments(orgId);
+        try {
+            await fetchEventsByOrgId(orgId, renderOrganizerEvents);
+            $('#organizer-events-status').text('');
+        } catch (error) {
+            console.error('Error fetching organizer events:', error);
+            $('#organizer-events-status').text('イベント情報を取得できませんでした。');
+        }
+        await tournaments;
     } catch (error) {
         console.error(error);
         appendOrganizerNotFound('主催者データの取得中にエラーが発生しました。');
     }
+}
+
+function renderOrganizerEvents(events) {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+    const upcoming = events.filter(event => getEventDateInJapan(event) >= today).sort(compareEventDates);
+    const past = events.filter(event => {
+        const date = getEventDateInJapan(event);
+        return date && date < today;
+    }).sort((a, b) => compareEventDates(b, a));
+    $('#organizer-upcoming-count').text(upcoming.length);
+    $('#organizer-past-count').text(past.length);
+    $('#organizer-events-upcoming, #organizer-events-past').empty();
+    appendOrganizerEventCards(upcoming, '#organizer-events-upcoming');
+    appendOrganizerEventCards(past, '#organizer-events-past');
 }
 
 function appendOrganizerNotFound(message) {
@@ -58,7 +59,7 @@ function appendOrganizerNotFound(message) {
     `);
 }
 
-function appendOrganizerHeader(organizer, upcomingCount, pastCount) {
+function appendOrganizerHeader(organizer) {
     const homepageLink = organizer.hp ? `<a href="${organizer.hp}" target="_blank" class="button is-primary is-small has-text-light"><i class="las la-home mr-2"></i>ホームページ</a>` : '';
     const youtubeLink = organizer.youtube ? `<a href="${organizer.youtube}" target="_blank" class="button is-danger is-small has-text-light"><i class="lab la-youtube mr-2"></i>YouTube</a>` : '';
     const xLink = organizer.xId ? `<a href="https://x.com/${encodeURIComponent(organizer.xId)}" target="_blank" class="button is-info is-small"><i class="lab la-twitter mr-2"></i>X(Twitter)</a>` : '';
@@ -99,17 +100,18 @@ function formatOrganizerDate(value) {
 function appendOrganizerEventSections(upcoming, past) {
     $('#organizer-page-content').append(`
         <div class="section">
+            <p id="organizer-events-status" class="is-size-65 has-text-danger" role="status">イベント情報を読み込んでいます。</p>
             <div class="buttons has-addons">
                 <button type="button" id="organizer-show-upcoming" class="button is-size-65 has-text-link is-static" aria-pressed="true" aria-controls="organizer-upcoming-section">開催予定</button>
                 <button type="button" id="organizer-show-past" class="button is-size-65 has-text-link" aria-pressed="false" aria-controls="organizer-past-section">終了済み</button>
                 <button type="button" id="organizer-show-tournaments" class="button is-size-65 has-text-link" aria-pressed="false" aria-controls="organizer-tournaments-section">大会結果</button>
             </div>
             <div id="organizer-upcoming-section">
-                <h3 class="title is-size-5">これから開催予定のイベント (${upcoming.length}件)</h3>
+                <h3 class="title is-size-5">これから開催予定のイベント (<span id="organizer-upcoming-count">${upcoming.length}</span>件)</h3>
                 <div id="organizer-events-upcoming" class="columns is-multiline"></div>
             </div>
             <div id="organizer-past-section" class="is-hidden">
-                <h3 class="title is-size-5">過去のイベント (${past.length}件)</h3>
+                <h3 class="title is-size-5">過去のイベント (<span id="organizer-past-count">${past.length}</span>件)</h3>
                 <div id="organizer-events-past" class="columns is-multiline"></div>
             </div>
             <div id="organizer-tournaments-section" class="is-hidden">

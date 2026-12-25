@@ -235,6 +235,8 @@ class JajaConstants {
         const suffix = ".json";
         return {
             events: root + bucket + "events" + suffix,
+            eventsForYear: year => root + bucket + `events_${year}` + suffix,
+            firstEventYear: 2023,
             circuit: root + bucket + "circuit" + suffix,
             recent: root + bucket + "recent" + suffix,
             points: {

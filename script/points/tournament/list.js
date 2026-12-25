@@ -1,4 +1,7 @@
 let tournamentListData = [];
+let tournamentCalendarMonth;
+let tournamentCalendarSelectedDate = '';
+let tournamentListFailed = false;
 
 $(async function () {
     if (!$('#tounament-list').length) {
@@ -26,13 +29,16 @@ async function fetchTournamentList() {
 
         await updateTournamentList();
     } catch (error) {
+        tournamentListFailed = true;
         console.error('Error fetching tournament list:', error);
+        $('#tournament-list-content').html('<tr><td colspan="4" class="has-text-danger" role="status">大会情報を取得できませんでした。</td></tr>');
     }
 }
 
 // フィルター入力要素にイベントを登録し、一覧更新を有効化する。
 function initTournamentListFilter() {
     createTournamentAreaFilter();
+    initTournamentCalendar();
     $('input[name="filter-play-type"]').on('change', updateTournamentList);
     $('.filter-yearmonth').on('change', updateTournamentList);
     $('.filter-series').on('change', updateTournamentList);
@@ -56,6 +62,53 @@ function initTournamentListFilter() {
 
         $('.filter-series').val(seriesId);
         await updateTournamentList();
+    });
+}
+
+function getTournamentDateInJapan(dateValue) {
+    if (!dateValue) return '';
+    const value = String(dateValue);
+    const withTimezone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)
+        ? `${value}+09:00` : value;
+    return getEventDateInJapan({ eventDate: withTimezone });
+}
+
+function initTournamentCalendar() {
+    const [year, month] = getTournamentDateInJapan(new Date().toISOString()).split('-').map(Number);
+    tournamentCalendarMonth = new Date(year, month - 1, 1);
+    const wrapper = $('.jaja-calendar-date-picker-wrapper');
+    wrapper.on('click', '.jaja-calendar-month-nav', function () {
+        const offset = Number($(this).data('offset'));
+        tournamentCalendarMonth = new Date(tournamentCalendarMonth.getFullYear(), tournamentCalendarMonth.getMonth() + offset, 1);
+        renderTournamentCalendar();
+    });
+    wrapper.on('click', '.jaja-calendar-today', function () {
+        const [year, month] = getTournamentDateInJapan(new Date().toISOString()).split('-').map(Number);
+        tournamentCalendarMonth = new Date(year, month - 1, 1);
+        renderTournamentCalendar();
+    });
+    wrapper.on('click', '.jaja-calendar-day-link', async function (event) {
+        event.preventDefault();
+        const date = $(this).attr('data-calendar-date');
+        tournamentCalendarSelectedDate = date;
+        await updateTournamentList();
+        window.smoothScroll(wrapper.attr('data-events-target'));
+    });
+    wrapper.on('click', '.jaja-calendar-clear', function () {
+        tournamentCalendarSelectedDate = '';
+        updateTournamentList();
+    });
+    renderTournamentCalendar();
+}
+
+function renderTournamentCalendar() {
+    if (!tournamentCalendarMonth) return;
+    renderDateFilterCalendar(tournamentCalendarMonth, {
+        eventDates: new Set(getFilteredTournamentData(false).map(data => getTournamentDateInJapan(data.event_date)).filter(Boolean)),
+        selectedDate: tournamentCalendarSelectedDate,
+        itemLabel: '大会',
+        clearLabel: 'リセット',
+        errorMessage: tournamentListFailed ? '大会情報を取得できませんでした。' : ''
     });
 }
 
@@ -103,22 +156,12 @@ function populateTournamentYearMonthFilter(datas) {
 
 // 日付文字列からYYYY-MM形式の年月を取得する。
 function getYearMonth(dateValue) {
-    if (!dateValue) {
-        return '';
-    }
-    const date = new Date(dateValue);
-    if (Number.isNaN(date.getTime())) {
-        return '';
-    }
-    const year = date.getFullYear();
-    const month = ('00' + (date.getMonth() + 1)).slice(-2);
-    return `${year}-${month}`;
+    return getTournamentDateInJapan(dateValue).slice(0, 7);
 }
 
 // 現在のシーズンを表す文字列を返す。
 function getCurrentSeason(dateValue = new Date()) {
-    const year = dateValue.getFullYear();
-    const month = dateValue.getMonth() + 1;
+    const [year, month] = getTournamentDateInJapan(dateValue.toISOString()).split('-').map(Number);
     const baseYear = month >= 9 ? year : year - 1;
     return `${String(baseYear).slice(2)}${String(baseYear + 1).slice(2)}`;
 }
@@ -195,11 +238,16 @@ function populateTournamentSeasonFilter(datas) {
 
 // 現在のフィルター条件で大会一覧を再描画する。
 async function updateTournamentList() {
+    if (tournamentListFailed) {
+        renderTournamentCalendar();
+        return;
+    }
     appendTournamentList(getFilteredTournamentData());
+    renderTournamentCalendar();
 }
 
 // 選択中のフィルター条件に一致する大会データだけを返す。
-function getFilteredTournamentData() {
+function getFilteredTournamentData(includeSelectedDate = true) {
     const selectedArea = $('.filter-area').val() || '00';
     const selectedPlayType = $('input[name="filter-play-type"]:checked').val() || 'all';
     const selectedYearMonth = $('.filter-yearmonth').val() || '';
@@ -226,6 +274,11 @@ function getFilteredTournamentData() {
             if (getYearMonth(data.event_date) !== selectedYearMonth) {
                 return false;
             }
+        }
+
+        if (includeSelectedDate && tournamentCalendarSelectedDate
+            && getTournamentDateInJapan(data.event_date) !== tournamentCalendarSelectedDate) {
+            return false;
         }
 
         if (selectedSeriesId) {
@@ -345,7 +398,7 @@ function appendTournamentList(datas, target = '#tournament-list-content', series
                     <div class="is-flex is-flex-direction-column is-justify-content-space-between" style="height: 100%; min-height: 100%;">
                         <div>
                             <span class="tag is-small is-light has-background-light mt-1">${prefecture}</span><br/>
-                            ${new Date(info.event_date).toLocaleDateString()}
+                            ${getTournamentDateInJapan(info.event_date).replace(/-0?/g, '/')}
                         </div>
                         <div class="m-0 p-0">${applyButtonHTML}</div>
                     </div>

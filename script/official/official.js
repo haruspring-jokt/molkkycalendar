@@ -1,22 +1,17 @@
 $(async function () {
     appendTopPageCommonParts();
     try {
-        const events = await $.ajax({
-            url: JajaConstants.molkkyCalendarStorage.events,
-            type: 'GET',
-            dataType: 'json'
-        });
-        if (!Array.isArray(events)) {
-            throw new Error('Invalid event list format.');
-        }
-        renderOfficialEvents(events);
+        const years = getPastEventYears(JajaConstants.molkkyCalendarStorage.firstEventYear);
+        await fetchEventsForYears(years, renderOfficialEvents);
     } catch (error) {
         console.error('Error fetching official events:', error);
         $('#official-events-status').html('<p class="has-text-danger">公式大会の情報を取得できませんでした。</p>');
     }
 });
 
-function renderOfficialEvents(events) {
+function renderOfficialEvents(events, remainingYears = 0) {
+    $('#official-upcoming-events').empty();
+    $('#official-past-events').empty();
     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
     const upcoming = [];
     const past = [];
@@ -32,12 +27,15 @@ function renderOfficialEvents(events) {
         (eventDate >= today ? upcoming : past).push(event);
     });
 
+    const messages = [];
+    if (remainingYears) {
+        messages.push('<p>過去の大会を読み込んでいます。</p>');
+    }
     if (invalidDates) {
         console.error(`${invalidDates} official events have invalid dates.`);
-        $('#official-events-status').html(`<p class="has-text-danger">開催日を確認できない公式大会が${invalidDates}件あり、表示できません。</p>`);
-    } else {
-        $('#official-events-status').empty();
+        messages.push(`<p class="has-text-danger">開催日を確認できない公式大会が${invalidDates}件あり、表示できません。</p>`);
     }
+    $('#official-events-status').html(messages.join(''));
 
     if (upcoming.length) {
         appendEvents(upcoming, '#official-upcoming-events');

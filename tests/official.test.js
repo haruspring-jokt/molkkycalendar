@@ -27,6 +27,11 @@ function createPage(ajax) {
     vm.runInNewContext(source, {
         $,
         JajaConstants: { molkkyCalendarStorage: { events: 'events.json' } },
+        getPastEventYears: () => [],
+        fetchEventsForYears: async (years, onUpdate) => {
+            const events = await ajax({ url: 'events.json', type: 'GET', dataType: 'json' });
+            onUpdate(events);
+        },
         appendTopPageCommonParts() {},
         appendEvents(events, target, descending = false) {
             rendered.push({ events: Array.from(events), target, descending });

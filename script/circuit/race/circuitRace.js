@@ -6,10 +6,7 @@ $(async function () {
     }
 
     try {
-        const [circuits, events] = await Promise.all([
-            fetchCircuitData(),
-            fetchCircuitEvents()
-        ]);
+        const circuits = await fetchCircuitData();
         const circuit = circuits.find(item => String(item.cirid || '') === cirid);
         if (!circuit) {
             appendCircuitNotFound();
@@ -17,6 +14,7 @@ $(async function () {
         }
 
         appendCircuitDetail(circuit);
+        const events = await fetchCircuitEvents(circuit);
         appendCircuitEvents(circuit, events);
     } catch (error) {
         console.error('Error fetching circuit detail:', error);
@@ -32,8 +30,13 @@ async function fetchCircuitData() {
     return fetchCircuitJson(JajaConstants.molkkyCalendarStorage.circuit, 'circuit detail');
 }
 
-async function fetchCircuitEvents() {
-    return fetchCircuitJson(JajaConstants.molkkyCalendarStorage.events, 'circuit events');
+async function fetchCircuitEvents(circuit) {
+    const start = circuitFormatDate(circuit.startDate);
+    const end = circuitFormatDate(circuit.endDate);
+    const firstYear = JajaConstants.molkkyCalendarStorage.firstEventYear;
+    const fromYear = /^\d{4}-\d{2}-\d{2}$/.test(start) ? Number(start.slice(0, 4)) : firstYear;
+    const toYear = /^\d{4}-\d{2}-\d{2}$/.test(end) ? Number(end.slice(0, 4)) : getCurrentEventYear();
+    return fetchEventsForYears(getPastEventYears(fromYear, toYear));
 }
 
 function fetchCircuitJson(url, label) {

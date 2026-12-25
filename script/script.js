@@ -681,6 +681,78 @@ function initAmazonBox() {
  * ===================================================
  */
 
+const eventJsonRequests = new Map();
+let dateFilterEventRequestId = 0;
+
+function getCurrentEventYear() {
+    return Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(new Date()));
+}
+
+/** 同じJSONの重複取得を防ぎ、失敗した場合は再試行できるようにする。 */
+function fetchEventJson(year) {
+    const key = year === undefined ? 'current' : String(year);
+    if (!eventJsonRequests.has(key)) {
+        const url = year === undefined
+            ? JajaConstants.molkkyCalendarStorage.events
+            : JajaConstants.molkkyCalendarStorage.eventsForYear(year);
+        const request = new Promise((resolve, reject) => {
+            $.ajax({ url, type: 'GET', dataType: 'json' })
+                .done(datas => {
+                    if (!Array.isArray(datas)) {
+                        reject(new Error(`Invalid event list format: ${url}`));
+                        return;
+                    }
+                    resolve(datas);
+                })
+                .fail((jqXHR, textStatus) => reject(new Error(`Failed to fetch ${url}: ${textStatus}`)));
+        });
+        eventJsonRequests.set(key, request);
+        request.catch(() => eventJsonRequests.delete(key));
+    }
+    return eventJsonRequests.get(key);
+}
+
+function getPastEventYears(fromYear, toYear = getCurrentEventYear() - 1) {
+    const years = [];
+    for (let year = Math.min(toYear, getCurrentEventYear() - 1);
+        year >= Math.max(fromYear, JajaConstants.molkkyCalendarStorage.firstEventYear); year--) {
+        years.push(year);
+    }
+    return years;
+}
+
+/** 同一イベントが移行中に複数のJSONにある場合は、先に読み込んだデータを優先する。 */
+function mergeEventLists(...lists) {
+    const seen = new Set();
+    return lists.flat().filter(event => {
+        const id = getEventIdentifier(event);
+        if (id === '' || id === null || id === undefined) {
+            return true;
+        }
+        const key = String(id);
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
+}
+
+async function fetchEventsForYears(years, onUpdate) {
+    let events = await fetchEventJson();
+    if (onUpdate) onUpdate(events, years.length);
+    for (const [index, year] of years.entries()) {
+        events = mergeEventLists(events, await fetchEventJson(year));
+        if (onUpdate) onUpdate(events, years.length - index - 1);
+    }
+    return events;
+}
+
+function compareEventDates(a, b) {
+    return getEventDateInJapan(a).localeCompare(getEventDateInJapan(b))
+        || (Number(a.sortKey) - Number(b.sortKey) || 0);
+}
+
 /**
  * 最近のカレンダーイベント取得
  * @param {*} isInit 
@@ -713,39 +785,30 @@ async function fetchRecentEvents(isInit, param) {
  * @returns 
  */
 async function fetchNewEvents(isInit, param) {
-    const publicUrl = JajaConstants.molkkyCalendarStorage.events;
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: publicUrl,
-            type: 'GET',
-            dataType: 'json'
-        })
-            .done(function (datas) {
-                // 日付範囲外のイベントも、カレンダーのリンク表示に使用する。
-                dateFilterCalendarEvents = datas;
-                refreshDateFilterCalendar();
-                const filteredDatas = datas.filter((event) => {
-                    // ソートキーのチェック
-                    const isCorrectSk = isInit ? event.sk.slice(0, 1) == "0" : true;
-
-                    const eventDate = getEventDateInJapan(event);
-
-                    const isPrefectureMatch = param['prefecture'] === "00" || isEqualsPrefectureCodeAndName(param['prefecture'], event.prefecture);
-
-                    return isCorrectSk && eventDate && param['calendarFrom'] && param['calendarTo']
-                        && eventDate >= param['calendarFrom']
-                        && eventDate <= param['calendarTo']
-                        && isPrefectureMatch;
-                });
-                resolve(filteredDatas);
-            })
-            .fail(function (jqXHR, textStatus, errorThrown) {
-                // 古いデータを使わず、カレンダーにも取得失敗を表示する。
-                dateFilterCalendarEvents = null;
-                refreshDateFilterCalendar();
-                reject(new Error(`Failed to fetch events: ${textStatus}`));
-            });
-    });
+    const requestId = ++dateFilterEventRequestId;
+    try {
+        const fromYear = Number(String(param.calendarFrom || '').slice(0, 4));
+        const toYear = Number(String(param.calendarTo || '').slice(0, 4));
+        const years = fromYear && toYear ? getPastEventYears(fromYear, toYear) : [];
+        const datas = await fetchEventsForYears(years);
+        if (requestId === dateFilterEventRequestId) {
+            dateFilterCalendarEvents = mergeEventLists(datas, dateFilterCalendarEvents || []);
+            refreshDateFilterCalendar();
+        }
+        return datas.filter(event => {
+            const isCorrectSk = isInit ? event.sk.slice(0, 1) == "0" : true;
+            const eventDate = getEventDateInJapan(event);
+            const isPrefectureMatch = param.prefecture === "00" || isEqualsPrefectureCodeAndName(param.prefecture, event.prefecture);
+            return isCorrectSk && eventDate && param.calendarFrom && param.calendarTo
+                && eventDate >= param.calendarFrom && eventDate <= param.calendarTo && isPrefectureMatch;
+        });
+    } catch (error) {
+        if (requestId === dateFilterEventRequestId) {
+            dateFilterCalendarEvents = null;
+            refreshDateFilterCalendar();
+        }
+        throw error;
+    }
 }
 
 /** 開催日時を日本時間の yyyy-MM-dd に変換する。不正な日時は空文字を返す。 */
@@ -774,20 +837,11 @@ async function fetchOrganizerById(orgId) {
 }
 
 /** 主催者IDに一致するイベントを取得する。 */
-async function fetchEventsByOrgId(orgId) {
-    const publicUrl = JajaConstants.molkkyCalendarStorage.events;
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: publicUrl,
-            type: 'GET',
-            dataType: 'json'
-        }).done(function (datas) {
-            const filteredDatas = datas.filter((event) => String(event.orgId || '').toUpperCase() === String(orgId || '').toUpperCase());
-            resolve(filteredDatas);
-        }).fail(function (jqXHR, textStatus, errorThrown) {
-            reject(new Error(`Failed to fetch events for organizer: ${textStatus}`));
-        });
-    });
+async function fetchEventsByOrgId(orgId, onUpdate) {
+    const filterEvents = events => events.filter(event => String(event.orgId || '').toUpperCase() === String(orgId || '').toUpperCase());
+    const years = getPastEventYears(JajaConstants.molkkyCalendarStorage.firstEventYear);
+    const events = await fetchEventsForYears(years, onUpdate && (datas => onUpdate(filterEvents(datas))));
+    return filterEvents(events);
 }
 
 /**
@@ -1071,10 +1125,10 @@ function resetCommonCategoryFilter() {
 /**
  * 共通日付フィルターの初期化
  */
-function initCommonDateFilter() {
+function initCommonDateFilter(calendarOptions = {}) {
     resetCommonDateFilter(false);
     dateChangeEvent();
-    initDateFilterCalendar();
+    initDateFilterCalendar(calendarOptions);
 }
 
 let dateFilterCalendarMonth; // 現在表示している月
@@ -1088,7 +1142,7 @@ function refreshDateFilterCalendar() {
 }
 
 /** 指定した月のカレンダーと、その月のイベントへの日付リンクを描画する。 */
-function renderDateFilterCalendar(monthDate) {
+function renderDateFilterCalendar(monthDate, options = {}) {
     if (!$('.jaja-calendar-date-picker-wrapper').length) {
         return;
     }
@@ -1100,14 +1154,17 @@ function renderDateFilterCalendar(monthDate) {
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
     const fromDate = $('.filter-calendar-from').val();
-    const selectedDate = fromDate === $('.filter-calendar-to').val() ? fromDate : '';
+    const selectedDate = options.selectedDate ?? (fromDate === $('.filter-calendar-to').val() ? fromDate : '');
     const area = $('.filter-area').val() || '00';
     const category = localStorage.getItem('categoryFilter') || '0';
     // 日付範囲には依存せず、エリアと種類に一致するイベントの開催日を集める。
-    const eventDates = new Set((dateFilterCalendarEvents || [])
+    const eventDates = options.eventDates ?? new Set((dateFilterCalendarEvents || [])
         .filter(event => (area === '00' || isEqualsPrefectureCodeAndName(area, event.prefecture))
             && (category === '0' || createDataTag(event).includes(`event-tag-${category}`)))
         .map(getEventDateInJapan));
+    const errorMessage = options.errorMessage ?? (!options.eventDates && dateFilterCalendarEvents === null
+        ? 'イベント情報を取得できませんでした。'
+        : '');
     const allDays = [];
 
     for (let index = 0; index < totalCells; index++) {
@@ -1118,7 +1175,7 @@ function renderDateFilterCalendar(monthDate) {
             // イベントがある日はセル全体をリンクにし、ない日は文字だけを表示する。
             const content = eventDates.has(dateString)
                 ? `<a href="#${$('.jaja-calendar-date-picker-wrapper').attr('data-events-target')}" class="jaja-calendar-day-link is-block p-1" data-calendar-date="${dateString}"
-                        aria-label="${viewYear}年${viewMonth + 1}月${day}日のイベント"${isSelected ? ' aria-current="date"' : ''}>${day}</a>`
+                        aria-label="${viewYear}年${viewMonth + 1}月${day}日の${options.itemLabel || 'イベント'}"${isSelected ? ' aria-current="date"' : ''}>${day}</a>`
                 : `<span class="is-block p-1">${day}</span>`;
             allDays.push(`<td class="has-text-centered p-0${isSelected ? ' has-background-primary-90' : ''}">${content}</td>`);
         } else {
@@ -1150,7 +1207,8 @@ function renderDateFilterCalendar(monthDate) {
                 </thead>
                 <tbody>${calendarRows.join('')}</tbody>
             </table>
-            ${dateFilterCalendarEvents === null ? '<p class="has-text-danger is-size-7" role="status">イベント情報を取得できませんでした。</p>' : ''}
+            ${options.clearLabel ? `<button type="button" class="button is-small jaja-calendar-clear"${selectedDate ? '' : ' disabled'}>${options.clearLabel}</button>` : ''}
+            ${errorMessage ? `<p class="has-text-danger is-size-7" role="status">${errorMessage}</p>` : ''}
         </div>`);
 }
 
@@ -1164,27 +1222,60 @@ function showDateFilterCalendarMonth(dateString) {
 }
 
 /** カレンダーを初期表示し、月移動と日付選択の操作を登録する。 */
-function initDateFilterCalendar() {
+function initDateFilterCalendar(options = {}) {
     const wrapper = $('.jaja-calendar-date-picker-wrapper');
-    showDateFilterCalendarMonth($('.filter-calendar-from').val());
-    wrapper.on('click', '.jaja-calendar-month-nav', function () {
+    const renderCalendar = month => renderDateFilterCalendar(month, options);
+    const initialDate = options.initialDate || $('.filter-calendar-from').val();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
+        const [year, month] = initialDate.split('-').map(Number);
+        renderCalendar(new Date(year, month - 1, 1));
+    }
+    wrapper.on('click', '.jaja-calendar-month-nav', async function () {
         const offset = Number($(this).data('offset'));
-        renderDateFilterCalendar(new Date(dateFilterCalendarMonth.getFullYear(), dateFilterCalendarMonth.getMonth() + offset, 1));
+        const month = new Date(dateFilterCalendarMonth.getFullYear(), dateFilterCalendarMonth.getMonth() + offset, 1);
+        renderCalendar(month);
+        const year = month.getFullYear();
+        if (!options.eventDates && getPastEventYears(year, year).length) {
+            try {
+                const events = await fetchEventJson(year);
+                dateFilterCalendarEvents = mergeEventLists(dateFilterCalendarEvents || [], events);
+                refreshDateFilterCalendar();
+            } catch (error) {
+                console.error('Error fetching calendar events:', error);
+                if (dateFilterCalendarMonth.getFullYear() === year) {
+                    dateFilterCalendarEvents = null;
+                    refreshDateFilterCalendar();
+                }
+            }
+        }
     });
     wrapper.on('click', '.jaja-calendar-today', function () {
         // 絞り込み条件は変えず、表示する月だけを現在の月に戻す。
         const today = new Date();
-        renderDateFilterCalendar(new Date(today.getFullYear(), today.getMonth(), 1));
+        renderCalendar(new Date(today.getFullYear(), today.getMonth(), 1));
     });
     wrapper.on('click', '.jaja-calendar-day-link', async function (event) {
         event.preventDefault();
         const selectedDate = $(this).attr('data-calendar-date');
-        // 開始日と終了日を同日にして、選択した日のイベントに絞り込む。
-        $('.filter-calendar-from').val(selectedDate);
-        $('.filter-calendar-to').val(selectedDate);
-        showDateFilterCalendarMonth(selectedDate);
-        await updateEvents();
-        window.smoothScroll(wrapper.attr('data-events-target'));
+        if (!options.skipEventUpdate) {
+            // 開始日と終了日を同日にして、選択した日のイベントに絞り込む。
+            $('.filter-calendar-from').val(selectedDate);
+            $('.filter-calendar-to').val(selectedDate);
+            showDateFilterCalendarMonth(selectedDate);
+            await updateEvents();
+        }
+        if (options.onDateSelect) {
+            options.selectedDate = selectedDate;
+            const [year, month] = selectedDate.split('-').map(Number);
+            renderCalendar(new Date(year, month - 1, 1));
+            await options.onDateSelect(selectedDate);
+        }
+        window.smoothScroll(options.scrollTarget || wrapper.attr('data-events-target'));
+    });
+    wrapper.on('click', '.jaja-calendar-clear', async function () {
+        options.selectedDate = '';
+        renderCalendar(dateFilterCalendarMonth);
+        if (options.onClear) await options.onClear();
     });
 }
 

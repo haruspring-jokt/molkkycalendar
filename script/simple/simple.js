@@ -53,12 +53,18 @@ function createAreaFilter() {
  * @param {boolean} isInit 
  * @param {json} param 
  */
+let simpleEventRequestId = 0;
+
 async function fetchSimplePageEvents(isInit, param) {
+    const requestId = ++simpleEventRequestId;
     try {
         const events = await fetchNewEvents(isInit, param);
-        appendSimpleEvents(events);
+        if (requestId === simpleEventRequestId) appendSimpleEvents(events);
     } catch (error) {
         console.error('Error fetching events:', error);
+        if (requestId === simpleEventRequestId) {
+            $('#simple-events').html('<p class="has-text-danger" role="status">イベント情報を取得できませんでした。</p>');
+        }
     }
 }
 
@@ -84,7 +90,7 @@ function appendSimpleEvents(events) {
     let currentDate = null;
     let dateList = [];
 
-    events.sort((a, b) => a['sortKey'] - b['sortKey']);
+    events.sort(compareEventDates);
     // 最初に日付のリストを作成
     events.forEach(event => {
         const eventDate = new Date(event.eventDate);

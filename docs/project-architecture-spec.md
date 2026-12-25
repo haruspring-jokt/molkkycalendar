@@ -110,11 +110,16 @@
 イベント・ランキング・動画データは、Google Cloud StorageのJSONをAJAXで取得して表示しています。
 
 - イベント一覧: [script/jaja_constants.js](../script/jaja_constants.js) 内の `molkkyCalendarStorage.events`
+  - `events.json` には現在年と翌年以降のイベントを置く。過去年は開催年ごとの `events_yyyy.json` に分け、2023年から用意する
+  - トップ・シンプル表示は初期表示時に `events.json` のみを読み込み、指定期間やカレンダーの表示月が過去年の場合は該当年を追加取得する
+  - イベント詳細は現在のデータにない場合に新しい年から検索し、主催者・公式大会は過去の年を順次読み込む。サーキット詳細は開催期間に含まれる過去年を読み込む
+  - イベント識別子は年をまたいで一意とし、移行中に複数JSONに存在する同じ識別子は先に読み込んだデータを優先する。年別JSONの取得失敗は画面に表示する
+  - 年別JSONの生成とGCSへの配置は外部で行う。2023年以降、現在年より前の各年のファイルを用意してからサイトを切り替える
  - 主催者情報: `script/jaja_constants.js` 内の `molkkyCalendarStorage.org`（org.json の URL）
 - サーキット大会一覧: `script/jaja_constants.js` 内の `molkkyCalendarStorage.circuit`（circuit.json の URL）
 - 最近イベント: `recent`
 - 最近動画: `recent_videos`
-- イベント投稿フォームのコピー候補: `events.json`を主催者IDで絞り込み
+- イベント投稿フォームのコピー候補: `events.json` と年別JSONを主催者IDで絞り込み
 - ポイントランキング: `JajaConstants.molkkyCalendarStorage.points.getSeasonUrl(season)`, `point_results`, `point_players`, `point_tournaments`
 
 ### 4.2 フィルターと状態管理
@@ -166,6 +171,7 @@
 - 大会詳細では順位表、点数、シリーズ情報、VOD・SNS・画像を表示
 - 大会詳細の主催者名は `orgId` がある場合、主催者ページへリンクする
 - 大会一覧ではシリーズID・シーズン・個人戦/チーム戦・都道府県で絞り込み可能
+- 大会一覧の月カレンダーは日本時間基準。ほかの条件に合う大会がある日を選ぶと、その日に絞り込んで一覧へ移動し、選択を解除できる
 
 ## 5. データモデルのイメージ
 
