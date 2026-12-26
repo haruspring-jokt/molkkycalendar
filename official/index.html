@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+
+<head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VX7VC2L3K3"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-VX7VC2L3K3');
+    </script>
+
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, shrink-to-fit=yes">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../my-bulma-project.css">
+    <link rel="stylesheet"
+        href="https://maxst.icons8.com/vue-static/landings/line-awesome/line-awesome/1.3.0/css/line-awesome.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+        integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    <script src="../script/script.js"></script>
+    <script src="../script/jaja_constants.js"></script>
+    <script src="../script/user_event_post.js"></script>
+    <script src="../script/top.js"></script>
+    <script src="../script/official/official.js"></script>
+
+    <title>公式大会一覧｜全国モルックカレンダー</title>
+</head>
+
+<body data-official-only="true">
+    <div class="container is-max-desktop">
+        <header class="header" id="jaja-header">
+        </header>
+    </div>
+
+    <div class="container is-max-desktop">
+        <section class="hero is-primary pt-5">
+            <div class="hero-body">
+                <h1 class="title is-size-2 has-text-light">公式大会一覧</h1>
+                <p class="subtitle has-text-light is-size-65">全国のモルック公式大会を紹介</p>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="content">
+                <div class="content">
+                    <div class="buttons has-addons jaja-calendar-navigation" data-current="official"></div>
+                </div>
+
+                <h3 class="title is-size-6">主催者向け：掲載を申請する</h3>
+                <div class="jaja-calendar-event-info-form"></div>
+                <h3 class="title is-size-6">リンク</h3>
+                <div class="jaja-calendar-site-links"></div>
+                <div class="content jaja-calendar-google-ads"></div>
+
+            </div>
+            <div class="content jaja-calendar-google-ads"></div>
+            <div class="box amazon-box" id="amazon-box"></div>
+        </section>
+
+        <section class="section">
+            <div id="official-events-status" class="is-size-65">読み込み中です。</div>
+            <h3 class="title is-size-5">これから開催する大会</h3>
+            <div class="content" id="official-upcoming-events"></div>
+            <h3 class="title is-size-5 mt-5">開催した大会</h3>
+            <div class="content" id="official-past-events"></div>
+            <div class="box amazon-box" id="amazon-box"></div>
+        </section>
+    </div>
+
+    <div class="container is-max-desktop">
+        <footer class="footer" id="jaja-footer">
+        </footer>
+    </div>
+
+    <div id="topScroll" class="topIcon" onclick="goTop()"><i
+            class="las la-angle-double-up has-text-light is-size-4"></i></div>
+</body>
+
+</html>

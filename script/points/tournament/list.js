@@ -1,6 +1,12 @@
 let tournamentListData = [];
+let tournamentCalendarMonth;
+let tournamentCalendarSelectedDate = '';
+let tournamentListFailed = false;
 
 $(async function () {
+    if (!$('#tounament-list').length) {
+        return;
+    }
     await fetchTournamentList();
     initTournamentListFilter();
     applySeriesFilterFromUrl();
@@ -12,8 +18,8 @@ async function fetchTournamentList() {
         const datas = await fetchTournaments("ALL");
         tournamentListData = datas;
         populateTournamentYearMonthFilter(datas);
-        populateTournamentSeriesFilter(datas);
         populateTournamentSeasonFilter(datas);
+        populateTournamentSeriesFilter(datas);
 
         const currentSeason = getCurrentSeason();
         const seasonSelect = $('.filter-season');
@@ -21,15 +27,18 @@ async function fetchTournamentList() {
             seasonSelect.val(currentSeason);
         }
 
-        appendTournamentList(getFilteredTournamentData());
+        await updateTournamentList();
     } catch (error) {
+        tournamentListFailed = true;
         console.error('Error fetching tournament list:', error);
+        $('#tournament-list-content').html('<tr><td colspan="4" class="has-text-danger" role="status">大会情報を取得できませんでした。</td></tr>');
     }
 }
 
 // フィルター入力要素にイベントを登録し、一覧更新を有効化する。
 function initTournamentListFilter() {
     createTournamentAreaFilter();
+    initTournamentCalendar();
     $('input[name="filter-play-type"]').on('change', updateTournamentList);
     $('.filter-yearmonth').on('change', updateTournamentList);
     $('.filter-series').on('change', updateTournamentList);
@@ -53,6 +62,53 @@ function initTournamentListFilter() {
 
         $('.filter-series').val(seriesId);
         await updateTournamentList();
+    });
+}
+
+function getTournamentDateInJapan(dateValue) {
+    if (!dateValue) return '';
+    const value = String(dateValue);
+    const withTimezone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value)
+        ? `${value}+09:00` : value;
+    return getEventDateInJapan({ eventDate: withTimezone });
+}
+
+function initTournamentCalendar() {
+    const [year, month] = getTournamentDateInJapan(new Date().toISOString()).split('-').map(Number);
+    tournamentCalendarMonth = new Date(year, month - 1, 1);
+    const wrapper = $('.jaja-calendar-date-picker-wrapper');
+    wrapper.on('click', '.jaja-calendar-month-nav', function () {
+        const offset = Number($(this).data('offset'));
+        tournamentCalendarMonth = new Date(tournamentCalendarMonth.getFullYear(), tournamentCalendarMonth.getMonth() + offset, 1);
+        renderTournamentCalendar();
+    });
+    wrapper.on('click', '.jaja-calendar-today', function () {
+        const [year, month] = getTournamentDateInJapan(new Date().toISOString()).split('-').map(Number);
+        tournamentCalendarMonth = new Date(year, month - 1, 1);
+        renderTournamentCalendar();
+    });
+    wrapper.on('click', '.jaja-calendar-day-link', async function (event) {
+        event.preventDefault();
+        const date = $(this).attr('data-calendar-date');
+        tournamentCalendarSelectedDate = date;
+        await updateTournamentList();
+        window.smoothScroll(wrapper.attr('data-events-target'));
+    });
+    wrapper.on('click', '.jaja-calendar-clear', function () {
+        tournamentCalendarSelectedDate = '';
+        updateTournamentList();
+    });
+    renderTournamentCalendar();
+}
+
+function renderTournamentCalendar() {
+    if (!tournamentCalendarMonth) return;
+    renderDateFilterCalendar(tournamentCalendarMonth, {
+        eventDates: new Set(getFilteredTournamentData(false).map(data => getTournamentDateInJapan(data.event_date)).filter(Boolean)),
+        selectedDate: tournamentCalendarSelectedDate,
+        itemLabel: '大会',
+        clearLabel: 'リセット',
+        errorMessage: tournamentListFailed ? '大会情報を取得できませんでした。' : ''
     });
 }
 
@@ -100,22 +156,12 @@ function populateTournamentYearMonthFilter(datas) {
 
 // 日付文字列からYYYY-MM形式の年月を取得する。
 function getYearMonth(dateValue) {
-    if (!dateValue) {
-        return '';
-    }
-    const date = new Date(dateValue);
-    if (Number.isNaN(date.getTime())) {
-        return '';
-    }
-    const year = date.getFullYear();
-    const month = ('00' + (date.getMonth() + 1)).slice(-2);
-    return `${year}-${month}`;
+    return getTournamentDateInJapan(dateValue).slice(0, 7);
 }
 
 // 現在のシーズンを表す文字列を返す。
 function getCurrentSeason(dateValue = new Date()) {
-    const year = dateValue.getFullYear();
-    const month = dateValue.getMonth() + 1;
+    const [year, month] = getTournamentDateInJapan(dateValue.toISOString()).split('-').map(Number);
     const baseYear = month >= 9 ? year : year - 1;
     return `${String(baseYear).slice(2)}${String(baseYear + 1).slice(2)}`;
 }
@@ -146,7 +192,7 @@ function getTournamentSeriesCounts(datas) {
     return seriesCounts;
 }
 
-// 2件以上のシリーズだけをシリーズフィルターに表示する。
+// 全シーズンで2件以上のシリーズだけをシリーズフィルターに表示する。
 function populateTournamentSeriesFilter(datas) {
     const seriesCounts = getTournamentSeriesCounts(datas);
 
@@ -192,11 +238,16 @@ function populateTournamentSeasonFilter(datas) {
 
 // 現在のフィルター条件で大会一覧を再描画する。
 async function updateTournamentList() {
+    if (tournamentListFailed) {
+        renderTournamentCalendar();
+        return;
+    }
     appendTournamentList(getFilteredTournamentData());
+    renderTournamentCalendar();
 }
 
 // 選択中のフィルター条件に一致する大会データだけを返す。
-function getFilteredTournamentData() {
+function getFilteredTournamentData(includeSelectedDate = true) {
     const selectedArea = $('.filter-area').val() || '00';
     const selectedPlayType = $('input[name="filter-play-type"]:checked').val() || 'all';
     const selectedYearMonth = $('.filter-yearmonth').val() || '';
@@ -225,6 +276,11 @@ function getFilteredTournamentData() {
             }
         }
 
+        if (includeSelectedDate && tournamentCalendarSelectedDate
+            && getTournamentDateInJapan(data.event_date) !== tournamentCalendarSelectedDate) {
+            return false;
+        }
+
         if (selectedSeriesId) {
             if (String(data.series_id || '') !== String(selectedSeriesId)) {
                 return false;
@@ -242,7 +298,7 @@ function getFilteredTournamentData() {
 }
 
 // フィルター済みの大会データをHTMLテーブルとして描画する。
-function appendTournamentList(datas) {
+function appendTournamentList(datas, target = '#tournament-list-content', seriesData = tournamentListData, useSeriesFilter = true) {
     // datasを data.event_date の降順でソートする
     datas.sort((a, b) => {
         const dateA = new Date(a.event_date);
@@ -250,9 +306,10 @@ function appendTournamentList(datas) {
         return dateB - dateA;
     });
 
-    $("#tournament-list-content").empty(); // テーブルをクリア
+    $(target).empty(); // テーブルをクリア
 
-    const seriesCounts = getTournamentSeriesCounts(tournamentListData);
+    const seriesCounts = getTournamentSeriesCounts(seriesData);
+    const root = getRelativePathToSiteRoot();
 
     datas.forEach(data => {
         // 大会情報の追加
@@ -293,25 +350,18 @@ function appendTournamentList(datas) {
         const eventTeamRule = info.play_category == "個人戦" ?
             "SL" : "T" + info.team_size + "";
         const teamTagClass = eventTeamRule == "SL" ? "is-link has-text-weight-bold" : "is-success has-text-weight-bold";
-        const pointTier = info.point_tier;
+        const eventSizeTier = info.event_size_tier || '';
+        const participantUnit = info.play_category == "個人戦" ? '名' : 'チーム';
+        const eventSizeTierClass = getEventSizeTierDisplayClass(eventSizeTier);
         const point = results[0].point;
-        const pointTierClass = (function (pt) {
-            switch ((pt || '').toString().toUpperCase()) {
-                case 'S': return 'is-danger';
-                case 'A': return 'is-primary';
-                case 'B': return 'is-success';
-                case 'C': return 'has-background-grey';
-                default: return 'has-background-grey';
-            }
-        })(info.point_tier);
         // eventNameは20文字以上であれば省略する
         const eventName = info.event_name.length > 30 ?
             `<abbr title="${info.event_name}">${info.event_name.slice(0, 30) + "..."}</abbr>`
             : info.event_name;
 
         // 位置ごとのHTMLを生成
-        const position1HTML = generatePositionHTML(results[0], info);
-        const position2HTML = generatePositionHTML(results[1], info);
+        const position1HTML = generatePositionHTML(results[0], info, root);
+        const position2HTML = generatePositionHTML(results[1], info, root);
         const prefecture = info.prefecture === "その他・海外"
             ? "海外"
             : info.prefecture;
@@ -319,25 +369,39 @@ function appendTournamentList(datas) {
         const isSeriesFilterEnabled = seriesCount >= 2;
         const seriesTagHTML = info.series_name
             ? (isSeriesFilterEnabled
-                ? `<button type="button" class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7 series-filter-trigger"
+                ? (useSeriesFilter
+                    ? `<button type="button" class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7 series-filter-trigger"
                     data-series-id="${info.series_id || ''}" data-series-count="${seriesCount}" style="cursor: pointer;">${info.series_name}</button>`
+                    : `<a href="${root}points/tournament/list/?series=${encodeURIComponent(info.series_id)}" class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7">${info.series_name}</a>`)
                 : `<span class="mt-1 tag is-light shadow has-text-weight-semibold is-size-7">${info.series_name}</span>`)
             : '';
+        const applyButtonHTML = createTournamentResultApplyButtonHtml(info);
+        const { videoTagHTML, resultSheetIconHTML, resultSnsIconHTML } = createTournamentResourceIconsHtml(info);
 
-        $("#tournament-list-content").append(`
+        $(target).append(`
             <tr class="table is-size-7">
                 <td class="is-middle py-2">
-                    <p class="tags jaja-tags has-addons py-0 mb-1">
-                        <span class="tag narrow ${teamTagClass}"><span class="has-text-light">${eventTeamRule}</span></span>
-                        <span class="tag narrow is-light">${prefecture}</span>
-                        <span class="tag narrow ${pointTierClass}"><span class="is-size-7 has-text-light has-text-weight-bold">
-                            ${pointTier} ${point}</span></span>
-                    </p>
-                    <a href="../?id=${data.event_id}">${eventName}</a><br/>
+                    <div class="is-flex is-align-items-center">
+                        <p class="tags jaja-tags has-addons py-0 mb-1">
+                            <span class="tag narrow ${teamTagClass}"><span class="has-text-light">${eventTeamRule}</span></span>
+                            <span class="tag narrow ${eventSizeTierClass} has-text-light">
+                                <b>${eventSizeTier} ${info.player_num}</b><span class="is-size-8">${participantUnit}</span></span>
+                            ${videoTagHTML}
+                        </p>
+                        ${resultSheetIconHTML}
+                        ${resultSnsIconHTML}
+                    </div>
+                    <a href="${root}points/tournament/?id=${data.event_id}">${eventName}</a><br/>
                     ${seriesTagHTML}
                 </td>
                 <td class="is-middle">
-                    ${new Date(info.event_date).toLocaleDateString()}
+                    <div class="is-flex is-flex-direction-column is-justify-content-space-between" style="height: 100%; min-height: 100%;">
+                        <div>
+                            <span class="tag is-small is-light has-background-light mt-1">${prefecture}</span><br/>
+                            ${getTournamentDateInJapan(info.event_date).replace(/-0?/g, '/')}
+                        </div>
+                        <div class="m-0 p-0">${applyButtonHTML}</div>
+                    </div>
                 </td>
                 <td class="is-middle">
                     ${position1HTML}
@@ -355,22 +419,22 @@ function appendTournamentList(datas) {
 
 // プレイヤータグを生成する関数（カンマ区切りに対応）
 // 選手IDと名前をリンク付きのタグとして生成する。
-function createPlayerLinks(pid, pname) {
+function createPlayerLinks(pid, pname, root) {
     if (pid === '') {
         return '';
     }
     const pids = pid.split(',').map(p => p.trim());
     const pnames = pname ? pname.split(',').map(p => p.trim()) : [];
     return pids.map((p, index) =>
-        `<a href="../../player/?pid=${p}">${pnames[index] || p}</a>`
+        `<a href="${root}points/player/?pid=${p}">${pnames[index] || p}</a>`
     ).join('<br/>');
 }
 
 // 位置ごとのプレイヤータグとチームタグを生成
 // 1位・2位の表示用HTMLを生成する。
-function generatePositionHTML(result, info) {
+function generatePositionHTML(result, info, root) {
     const playerTag = result.pid != "" ?
-        createPlayerLinks(result.pid, result.pname)
+        createPlayerLinks(result.pid, result.pname, root)
         : `<i class="las la-ghost mr-1"></i>${result.pother}`;
 
     const teamTag = info.play_category !== "個人戦" && result.pas != "" ?
@@ -379,6 +443,8 @@ function generatePositionHTML(result, info) {
             return `<br/><span class="has-text-grey">as ${firstAs}</span>`;
         })()
         : "";
+    const pointDisplayClass = getPointDisplayClass(result.point);
+    const pointTag = `<br/><span class="is-size-7 ${pointDisplayClass}">${result.point}pts</span>`;
 
-    return playerTag + teamTag;
+    return playerTag + teamTag + pointTag;
 }

@@ -30,6 +30,7 @@
         integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
     <script src="../script/script.js"></script>
     <script src="../script/jaja_constants.js"></script>
+    <script src="../script/user_event_post.js"></script>
     <script src="../script/recent/recent.js"></script>
 
     <title>最近追加したイベント｜全国モルックカレンダー｜国内のモルック大会やイベントを紹介</title>
@@ -58,14 +59,7 @@
         <section class="section">
             <div class="content">
                 <div class="content">
-                    <p class="">
-                    <div class="buttons has-addons">
-                        <button class="button is-size-65"><a href="../">トップ</a></button>
-                        <button class="button is-size-65"><a href="../simple/">シンプル</a></button>
-                        <button class="button is-size-65 is-static"><a href="../recent/">新しいイベント</a></button>
-                        <button class="button is-size-65"><a href="../video/">動画・ライブ</a></button>
-                    </div>
-                    </p>
+                    <div class="buttons has-addons jaja-calendar-navigation" data-current="recent"></div>
                     <p>
                         <a href="#info">そのほかのおしらせへ</a>
                     </p>
@@ -107,7 +101,7 @@
             <table class="table is-fullwidth is-narrow is-striped is-size-65">
                 <thead>
                     <tr class="is-selected has-text-light">
-                        <th style='width:120px;'>日付</th>
+                        <th style='width:140px;'>日付</th>
                         <th>イベント</th>
                     </tr>
                 </thead>

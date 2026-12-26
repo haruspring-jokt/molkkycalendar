@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+
+<head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VX7VC2L3K3"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-VX7VC2L3K3');
+    </script>
+
+    <!-- meta -->
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, shrink-to-fit=yes">
+
+    <!-- google font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="../../my-bulma-project.css">
+    <link rel="stylesheet"
+        href="https://maxst.icons8.com/vue-static/landings/line-awesome/line-awesome/1.3.0/css/line-awesome.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+        integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    <script src="../../script/script.js"></script>
+    <script src="../../script/jaja_constants.js"></script>
+    <script src="../../script/points/points_common.js"></script>
+    <script src="../../script/points/rank/rank.js"></script>
+
+    <title>シーズン別ランキング｜モルックオープン大会ヒストリー｜全国モルックカレンダー</title>
+</head>
+
+<body>
+    <!-- header -->
+    <div class="container is-max-desktop">
+        <header class="header" id="jaja-header">
+        </header>
+    </div>
+
+    <!-- main -->
+    <div class="container is-max-desktop">
+
+        <!-- Title -->
+        <section class="hero is-danger pt-5">
+            <div class="hero-body">
+                <h1 class="title is-size-2 has-text-light">モルックオープン大会ヒストリー
+                    <p class="subtitle has-text-light">大会の参加記録を残そう</p>
+                </h1>
+            </div>
+        </section>
+
+        <!-- Links -->
+        <section class="section">
+            <nav class="breadcrumb mb-2" aria-label="breadcrumbs">
+                <ul class="is-size-65">
+                    <li><a href="../">オープン大会ヒストリー</a></li>
+                    <li><a href="./">シーズン別ランキング</a></li>
+                    <li class="is-active"><a href="./" aria-current="page" id="breadcrumb-season-label">2025-26</a></li>
+                </ul>
+            </nav>
+            <div class="content">
+                <div class="content">
+                    <p>
+                        <a href="../#whatis">オープン大会ヒストリーとは？</a>
+                    </p>
+                </div>
+
+                <h3 class="title is-size-6">参加者向け：大会結果を申請する</h3>
+                <div class="jaja-calendar-points-info-form">
+                </div>
+
+                <h3 class="title is-size-6">リンク</h3>
+                <div class="jaja-calendar-points-site-links">
+                </div>
+
+                <div class="content jaja-calendar-google-ads">
+                </div>
+            </div>
+            <div class="box amazon-box" id="amazon-box">
+            </div>
+        </section>
+
+        <!-- ranking -->
+        <section class="section" id="standings">
+            <p class="is-size-65 my-1">
+                <a href="../">&lt; トップページへ戻る</a>
+            </p>
+            <h3 class="title is-size-5" id="rank-title">ランキング</h3>
+            <p class="subtitle is-size-65 my-1" id="rank-subtitle"></p>
+            <p class="my-2 is-size-65">
+                <i class="las la-leaf has-text-success mr-1 is-size-6"></i>: 新規登録プレーヤー<br />
+                <i class="las la-angle-double-up has-text-info mr-1 is-size-6"></i>: ポイントが追加されたプレーヤー<br />
+                <span class="has-text-danger has-text-weight-bold is-size-65 py-1">選手名をタップで詳細をみる</span>
+            </p>
+            <div class="content" id="">
+                <table class="table is-fullwidth is-narrow is-size-65 is-striped" id="standings-content">
+                    <thead>
+                        <tr class="has-background-danger">
+                            <th class="has-text-light"><abbr title="順位">位</abbr></th>
+                            <th class="has-text-light"><abbr title="プレーヤー">プレーヤー</abbr></th>
+                            <th class="has-text-light"><abbr title="ポイント">Pts</abbr></th>
+                            <th class="has-text-light"><abbr title="入賞回数">回</abbr></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+            <div class="box amazon-box" id="amazon-box">
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="container is-max-desktop">
+        <footer class="footer" id="jaja-footer">
+        </footer>
+    </div>
+
+    <div id="topScroll" class="topIcon" onclick="goTop()"><i
+            class="las la-angle-double-up has-text-light is-size-4"></i></div>
+</body>
+
+</html>

@@ -15,26 +15,20 @@ async function initEventDetailPage(serial) {
         appendEventDetail(events[0]);
     } catch (error) {
         console.error(error);
-        appendEventNotFound();
+        $('#event-detail-content').append('<p class="has-text-danger" role="status">イベント情報を取得できませんでした。</p>');
     }
 }
 
 async function fetchEventDetail(serial) {
-    const publicUrl = JajaConstants.molkkyCalendarStorage.events;
-    return new Promise((resolve, reject) => {
-        $.ajax({
-            url: publicUrl,
-            type: 'GET',
-            dataType: 'json'
-        }).done(function (datas) {
-            const filteredDatas = datas.filter((event) => {
-                return String(event.serial ?? event.id ?? event.event_id ?? event.eventId ?? '') === String(serial || '');
-            });
-            resolve(filteredDatas);
-        }).fail(function (jqXHR, textStatus, errorThrown) {
-            reject(new Error(`Failed to fetch event detail: ${textStatus}`));
-        });
-    });
+    if (!serial) return [];
+    const matches = events => events.filter(event => String(getEventIdentifier(event)) === String(serial));
+    let found = matches(await fetchEventJson());
+    if (found.length) return found;
+    for (const year of getPastEventYears(JajaConstants.molkkyCalendarStorage.firstEventYear)) {
+        found = matches(await fetchEventJson(year));
+        if (found.length) return found;
+    }
+    return [];
 }
 
 function appendEventNotFound() {
@@ -63,6 +57,18 @@ function appendEventDetail(event) {
         'ブース': 'is-light',
         'その他': 'is-light'
     }[categoryLabel] || 'is-light';
+
+    // 主催者表示（orgId があれば主催者ページへリンク）
+    const organizerHtml = event['org'] ? (event['orgId'] ? `<a href="/organizer/?orgId=${encodeURIComponent(event['orgId'])}" class="has-text-link"><i class="las la-user mr-1"></i>${event['org']}</a>` : `<i class="las la-user mr-1"></i>${event['org']}`) : '';
+
+    const circuitId = String(event['circuitId'] ?? '').trim();
+    const circuitName = String(event['circuitName'] ?? '').trim();
+    const circuitLink = circuitId
+        ? `<a class="has-text-link" href="${getRelativePathToSiteRoot()}circuit/race/?cirid=${encodeURIComponent(circuitId)}">${$('<span>').text(circuitName || `サーキット名未設定（ID: ${circuitId}）`).html()}</a>`
+        : '';
+    const seriesHtml = circuitLink
+        ? `<i class="las la-flag-checkered mr-1"></i>${circuitLink}<br/>`
+        : event['seriesName'] ? `<i class="las la-scroll mr-1"></i>${event['seriesName']}<br/>` : '';
 
     const imageHtml = event['image'] && String(event['image']).trim()
         ? `<a href="#" class="event-detail-image-link" data-image="${event['image']}" role="button">
@@ -99,7 +105,7 @@ function appendEventDetail(event) {
     addItem('時間', eventTime);
     addItem('都道府県', prefectureName);
     addItem('種別', categoryLabel);
-    addItem('主催者', event['org']);
+    addItem('主催者', organizerHtml);
     addItem('会場', event['place']);
     addItem('サーフェス', event.ground);
     addItem('参加数', event.teamNum);
@@ -133,7 +139,11 @@ function appendEventDetail(event) {
     }
 
     addItem('備考', event['remarks']);
-    addItem('シリーズ', event['seriesName']);
+    if (circuitLink) {
+        addItem('サーキット', circuitLink);
+    } else {
+        addItem('シリーズ', event['seriesName']);
+    }
 
     const verticalLabels = new Set(['エントリー', '備考']);
 
@@ -186,8 +196,8 @@ function appendEventDetail(event) {
                 <span class="tag is-primary is-light">${prefectureName || '未設定'}</span>
                 <span class="tag ${labelColor}">${categoryLabel}</span>
             </div>
-            <h2 class="title is-size-4 mb-2">${event['eventName']}</h2>
-            <p class="subtitle is-size-65 has-text-grey mb-4">${event['seriesName'] ? `<i class="las la-scroll mr-1"></i>${event['seriesName']}<br/>` : ''}${event['org'] ? `<i class="las la-user mr-1"></i>${event['org']}` : ''}</p>
+            <h2 class="title is-size-4 mb-2">${event['eventName']}${createAutoCreatedEventIcon(event)}</h2>
+            <p class="subtitle is-size-65 has-text-grey mb-4">${seriesHtml}${organizerHtml}</p>
             <div class="content">
                 <div class="buttons are-small">
                     <a href="${calendarLink}" target="_blank" class="button is-small is-success is-light mb-0"><i class="las la-calendar-plus mr-1"></i>Goolgleカレンダー</a>

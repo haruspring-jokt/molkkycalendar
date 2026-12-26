@@ -1,3 +1,6 @@
+temp/
+.vscode/
+
 # Logs
 logs
 *.log

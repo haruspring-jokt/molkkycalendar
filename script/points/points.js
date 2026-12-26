@@ -1,19 +1,103 @@
 $(async function () {
+    setupPointsMenuCards();
     await initSetting();
     initPlayerDetailEvent();
     initRecentPoinsMoreEvent();
 });
 
+function setupPointsMenuCards() {
+    const menuItems = [
+        { title: 'オープン大会ヒストリーの申請方法', href: 'https://blog.jajapatatas.com/entry/announce/pointsystem', image: '../asset/menu/point_howto.png', background: 'has-background-danger-90' },
+        { title: '大会結果の一覧', href: './tournament/list/', image: '../asset/menu/point_result.png', background: 'has-background-danger-90' },
+        { title: '25-26シーズンランキング', href: './rank/?season=2526', image: '../asset/menu/point_rank1.png', background: 'has-background-danger-90' },
+        { title: '26-27シーズンランキング', href: './rank/?season=2627', image: '../asset/menu/point_rank2.png', background: 'has-background-danger-90' },
+        { title: '画像ジェネレーター', href: 'https://tulos.jajapatatas.com/', image: '../asset/menu/tulos.png', background: 'jaja-menu-tulos', textColor: 'has-text-light' }
+    ];
+    renderMenuCards('#points-menu', menuItems);
+}
+
 async function initSetting() {
+    renderTopPageSeasonSections();
     await fetchPointsPageStandings();
     await fetchRecentPoints();
+    await fetchRecentTournaments();
     fetchAnnounce();
+}
+
+// トップページで表示するシーズン（新しい順）。移行期のため2シーズン分を表示する。
+const TOP_PAGE_SEASONS = JajaConstants.pointSeasonList;
+const TOP_PAGE_STANDINGS_MAX = 20;
+
+function renderTopPageSeasonSections() {
+    const container = $('#standings-seasons');
+    if (!container.length) {
+        return;
+    }
+    container.empty();
+
+    (JajaConstants.pointSeasonList || []).forEach((seasonKey, index) => {
+        const seasonLabel = getSeasonDisplayName(seasonKey);
+        const rangeLabel = getSeasonRangeLabel(seasonKey);
+        const isFirst = index === 0;
+        const sectionClass = isFirst ? '' : ' mt-5';
+
+        container.append(`
+            <div class="season-standings${sectionClass}">
+                <h3 class="title is-size-5 mb-1${isFirst ? '' : ' mt-5'}">
+                    <a href="./rank/?season=${seasonKey}"><u>${seasonLabel} ランキング</u></a>
+                </h3>
+                <p class="subtitle is-size-65 my-1">${rangeLabel}</p>
+                <p class="is-size-65 has-text-centered my-1">
+                    <a href="./rank/?season=${seasonKey}">ランキング全体をみる<i class="las la-angle-right ml-1"></i></a>
+                </p>
+                <div class="content" id="standings-content-container-${seasonKey}">
+                    <div class="notification is-light has-text-centered is-size-65" id="standings-empty-${seasonKey}">
+                        大会結果が追加されると、ランキングが表示されます。
+                    </div>
+                    <table class="table is-fullwidth is-narrow is-size-65 is-striped" id="standings-content-${seasonKey}">
+                        <thead>
+                            <tr class="has-background-danger">
+                                <th class="has-text-light"><abbr title="順位">位</abbr></th>
+                                <th class="has-text-light"><abbr title="プレーヤー">プレーヤー</abbr></th>
+                                <th class="has-text-light"><abbr title="ポイント">Pts</abbr></th>
+                                <th class="has-text-light"><abbr title="入賞回数">回</abbr></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="is-size-65 has-text-centered my-1">
+                    <a href="./rank/?season=${seasonKey}">ランキング全体をみる<i class="las la-angle-right ml-1"></i></a>
+                </p>
+                <div class="box amazon-box" id="amazon-box"></div>
+            </div>
+        `);
+    });
 }
 
 async function fetchPointsPageStandings() {
     try {
-        const datas = await fetchStandings();
-        appendStandings(datas);
+        const [resultsData, playersData] = await Promise.all([
+            fetchPointsDetailByPlayer(''),
+            fetchPlayerDetail('')
+        ]);
+        for (const seasonKey of TOP_PAGE_SEASONS) {
+            const datas = computeSeasonStandings(resultsData, playersData, seasonKey);
+            const tableSelector = `#standings-content-${seasonKey}`;
+            const emptySelector = `#standings-empty-${seasonKey}`;
+            if (datas.length === 0) {
+                $(tableSelector).hide();
+                $(emptySelector).show();
+                continue;
+            }
+            $(tableSelector).show();
+            $(emptySelector).hide();
+            appendStandings(datas, {
+                targetSelector: `${tableSelector} tbody`,
+                maxItems: TOP_PAGE_STANDINGS_MAX
+            });
+        }
     } catch (error) {
         console.error('Error fetching events:', error);
     }
@@ -22,6 +106,107 @@ async function fetchPointsPageStandings() {
 async function fetchRecentPoints() {
     const datas = await fetchPointsDetailByPlayer("");
     appendRecentPoints(datas);
+}
+
+async function fetchRecentTournaments() {
+    try {
+        const datas = await fetchTournaments("ALL");
+        appendRecentTournaments(datas);
+    } catch (error) {
+        console.error('Error fetching recent tournaments:', error);
+    }
+}
+
+function appendRecentTournaments(datas) {
+    const sortedDatas = [...datas]
+        .sort((a, b) => new Date(b.event_date) - new Date(a.event_date))
+        .slice(0, 5);
+    const seriesCounts = getRecentTournamentSeriesCounts(datas);
+
+    sortedDatas.forEach(data => {
+        const eventTeamRule = data.play_category == "個人戦" ? "SL" : `T${data.team_size || ''}`;
+        const teamTagClass = eventTeamRule == "SL"
+            ? "is-link has-text-weight-bold"
+            : "is-success has-text-weight-bold";
+        const eventSizeTier = data.event_size_tier || '';
+        const participantUnit = data.play_category == "個人戦" ? '名' : 'チーム';
+        const eventSizeTierClass = getEventSizeTierDisplayClass(eventSizeTier);
+        const prefecture = data.prefecture === "その他・海外" ? "海外" : data.prefecture;
+        const seriesCount = seriesCounts.get(data.series_id || '')?.count || 0;
+        const seriesTagHTML = data.series_name
+            ? `<a href="./tournament/list/?series=${encodeURIComponent(data.series_id || '')}"
+                class="mt-1 tag is-danger is-light shadow has-text-weight-semibold is-size-7">${data.series_name}</a>`
+            : '';
+        const results = [1, 2].map(position => ({
+            point: data[`position_${position}_point`] || 0,
+            pid: data[`position_${position}_pid`] || '',
+            pname: data[`position_${position}_pname`] || '',
+            pas: data[`position_${position}_pas`] || '',
+            pother: data[`position_${position}_pother`] || ''
+        }));
+        const eventName = (data.event_name || '').length > 30
+            ? `<abbr title="${data.event_name}">${data.event_name.slice(0, 30)}...</abbr>`
+            : data.event_name;
+        const applyButtonHTML = createTournamentResultApplyButtonHtml(data);
+        const { videoTagHTML, resultSheetIconHTML, resultSnsIconHTML } = createTournamentResourceIconsHtml(data);
+
+        $("#recent-tournaments-list").append(`
+            <tr class="table is-size-7">
+                <td class="is-middle py-2">
+                    <div class="is-flex is-align-items-center">
+                        <p class="tags jaja-tags has-addons py-0 mb-1">
+                            <span class="tag narrow ${teamTagClass}"><span class="has-text-light">${eventTeamRule}</span></span>
+                            <span class="tag narrow ${eventSizeTierClass} has-text-light">
+                                <b>${eventSizeTier} ${data.player_num}</b>${participantUnit}</span>
+                            ${videoTagHTML}
+                        </p>
+                        ${resultSheetIconHTML}
+                        ${resultSnsIconHTML}
+                    </div>
+                    <a href="./tournament/?id=${data.event_id}">${eventName}</a><br/>
+                    ${seriesTagHTML}
+                </td>
+                <td class="is-middle">
+                    <div class="is-flex is-flex-direction-column is-justify-content-space-between" style="height: 100%; min-height: 100%;">
+                        <div>
+                            <span class="tag is-small is-light has-background-light mt-1">${prefecture}</span><br/>
+                            ${new Date(data.event_date).toLocaleDateString()}
+                        </div>
+                        <div class="m-0 p-0">${applyButtonHTML}</div>
+                    </div>
+                </td>
+                <td class="is-middle">${generateRecentTournamentPositionHTML(results[0], data)}</td>
+                <td class="is-middle">${generateRecentTournamentPositionHTML(results[1], data)}</td>
+            </tr>
+        `);
+    });
+}
+
+function getRecentTournamentSeriesCounts(datas) {
+    const seriesCounts = new Map();
+    datas.forEach(data => {
+        if (!data.series_id) {
+            return;
+        }
+        const current = seriesCounts.get(data.series_id) || { count: 0 };
+        current.count += 1;
+        seriesCounts.set(data.series_id, current);
+    });
+    return seriesCounts;
+}
+
+function generateRecentTournamentPositionHTML(result, data) {
+    const playerHTML = result.pid
+        ? result.pid.split(',').map((pid, index) => {
+            const names = result.pname ? result.pname.split(',') : [];
+            return `<a href="./player/?pid=${pid.trim()}">${(names[index] || pid).trim()}</a>`;
+        }).join('<br/>')
+        : `<i class="las la-ghost mr-1"></i>${result.pother}`;
+    const teamHTML = data.play_category !== "個人戦" && result.pas
+        ? `<br/><span class="has-text-grey">as ${result.pas.split(',')[0].trim()}</span>`
+        : '';
+    const pointDisplayClass = getPointDisplayClass(result.point);
+    return `${playerHTML}${teamHTML}<br/><span class="is-size-7 ${pointDisplayClass}">${result.point}pt</span>`;
 }
 
 function fetchAnnounce() {
@@ -249,10 +434,11 @@ function appendPlayerDetail(playerId, pointsDatas, player) {
     $('html, body').animate({ scrollTop: detailTop }, 'fast');
 }
 
-function appendStandings(datas) {
+function appendStandings(datas, options = {}) {
     var rank = 1;
     var tienum = 0;
-    const maxItems = 100;
+    const targetSelector = options.targetSelector || '#standings-content tbody';
+    const maxItems = options.maxItems || 100;
 
 
     for (const i in datas) {
@@ -303,7 +489,7 @@ function appendStandings(datas) {
             `;
 
         // イベントカード要素の追加
-        $('#standings-content tbody').append(
+        $(targetSelector).append(
             `<tr class="player-record" ${playerData}>
                 <td class="has-text-right has-text-weight-bold is-middle has-text-danger">${rank}</td>
                 <td>
@@ -370,14 +556,9 @@ function isRecentPlayer(now, updateDateObj) {
 function getAnnounceList() {
     return [
         {
-            date: new Date("2025-12-17"),
-            title: "日本モルック選手権関連大会をポイント対象とします",
-            msg: "日本モルック選手権2026の関連大会（地方予選・本戦）は本来申請対象外ですが、注目度が高く多くの参加が予想されるため、特別に申請可能な大会とするので、いつも通りフォームから申請してください。"
-        },
-        {
-            date: new Date("2025-12-25"),
-            title: "ポイント申請条件の変更",
-            msg: "申請者がその大会の主催・運営を担当している場合は、ポイント申請は不可とします。2025/12/25までに申請が承認されたポイントをさかのぼって取り下げることはありません。"
-        },
+            date: new Date("2026-8-29"),
+            title: "9月より新シーズンに移行します",
+            msg: "2026年9月1日より新シーズン（2026-27）が開始します。<br>・9月1日以降も、2ヶ月以内であれば2025-26シーズンの申請を引き続き対応します。<br>・ランキングはシーズン別に表示されます。<br>・2026-27シーズンはポイント評価を一部見直し、これまでは単純に計算後のポイントをチーム人数で配分していましたが、チーム戦の評価点が少ないと判断し、以下のように変更します。<br>  - 3人チーム大会: <code>評価点 * 0.42</code>（前季 0.33）<br>  - 4人チーム大会: <code>評価点 * 0.33</code>（前季 0.25）<br>前季の評価点は変更されません"
+        }
     ];
 }

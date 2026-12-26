@@ -41,6 +41,7 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
         event_name: data.event_name,
         event_date: data.event_date,
         org: data.org,
+        orgId: data.orgId,
         prefecture: data.prefecture,
         play_category: data.play_category,
         player_num: data.player_num,
@@ -55,19 +56,14 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
         series_name: data.series_name,
         series_id: data.series_id,
     };
+
+    const formUrl = buildTournamentResultApplicationUrl(info);
     const eventTeamRule = info.play_category == "個人戦" ?
         "個人" : "チーム (" + info.team_size + ")";
     const teamTagClass = eventTeamRule == "個人" ? "is-link has-text-weight-bold" : "is-success has-text-weight-bold";
-    const pointTier = info.point_tier + " Tier";
-    const pointTierClass = (function (pt) {
-        switch ((pt || '').toString().toUpperCase()) {
-            case 'S': return 'is-danger';
-            case 'A': return 'is-primary';
-            case 'B': return 'is-success';
-            case 'C': return 'has-background-grey';
-            default: return 'has-background-grey';
-        }
-    })(info.point_tier);
+    const eventSizeTier = info.event_size_tier || '';
+    const eventSizeTierClass = getEventSizeTierDisplayClass(eventSizeTier);
+    const participantUnit = info.play_category == "個人戦" ? '名' : 'チーム';
 
     const partNum = info.play_category == "個人戦" ?
         info.player_num + "名" : info.player_num + "チーム";
@@ -79,6 +75,8 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
     const seriesDisplay = info.series_name || info.series_id || "未設定";
     const seriesInfo = info.series_id ?
         `<span class="tag narrow has-text-weight-bold p-1 mr-1 mb-2">シリーズ</span>${seriesDisplay}<br/>` : "";
+    const organizer = info.orgId ?
+        `<a href="/organizer/?orgId=${encodeURIComponent(info.orgId)}">${info.org}</a>` : info.org;
 
     $("#tounament-info").append(`
         <div class="content jaja-points-tournament-info">
@@ -86,12 +84,12 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
             <p class="tags jaja-tags has-addons py-0 mb-2">
                 <span class="tag narrow ${teamTagClass}"><span class="has-text-light">${eventTeamRule}</span></span>
                 <span class="tag narrow is-light">${info.prefecture}</span>
-                <span class="tag narrow ${pointTierClass}"><span class="is-size-7 has-text-light has-text-weight-bold">
-                    ${pointTier}</span></span>
+                <span class="tag narrow ${eventSizeTierClass} has-text-light">
+                    <b>${eventSizeTier} ${info.player_num}</b>${participantUnit}</span>
             </p>
             <p class="is-size-5 has-text-weight-bold mb-1">${info.event_name}</p>
             <p class="subtitle is-size-65 has-text-grey">
-                <i class="las la-user"></i>${info.org}<br />
+                <i class="las la-user"></i>${organizer}<br />
                 <i class="las la-calendar"></i>${new Date(info.event_date).toLocaleDateString()}
             </p>
             <p class="is-size-65">
@@ -99,7 +97,16 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
                 <span class="tag narrow has-text-weight-bold p-1 mr-1 mb-2">${eventTeamRule}</span><br/>
                 <span class="tag narrow has-text-weight-bold p-1 mr-1 mb-2">参加</span>${partNum}<br/>
                 ${seriesInfo}
-            ${resultSheet}
+                ${resultSheet}
+            </p>
+            <p class="mt-3">
+                <a href="${formUrl}" target="_blank">
+                    <button class="button is-danger is-fullwidth is-small">
+                        <i class="las la-file-upload mx-1 is-size-5 has-text-light"></i>
+                        <span class="has-text-light">この大会の結果を申請する</span>
+                    </button>
+                </a>
+            </p>
         </div>
     `);
     // 画像（表彰写真など）の追加
@@ -165,18 +172,6 @@ function appendTournamentResultBaseInfo(data, seriesDatas = []) {
             </div>
         `);
     }
-}
-
-// VODのURL文字列を半角カンマ区切りで分割する
-function splitVodUrls(vodUrlValue) {
-    if (!vodUrlValue) {
-        return [];
-    }
-
-    return String(vodUrlValue)
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean);
 }
 
 // YouTube URLを埋め込み用のURLに変換する

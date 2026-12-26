@@ -30,6 +30,7 @@
         integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
     <script src="../script/script.js"></script>
     <script src="../script/jaja_constants.js"></script>
+    <script src="../script/user_event_post.js"></script>
     <script src="../script/video/video.js"></script>
 
     <title>モルック動画｜全国モルックカレンダー｜国内のモルック大会やイベントを紹介</title>
@@ -58,14 +59,7 @@
         <section class="section">
             <div class="content">
                 <div class="content">
-                    <p class="">
-                    <div class="buttons has-addons">
-                        <button class="button is-size-65"><a href="../">トップ</a></button>
-                        <button class="button is-size-65"><a href="../simple/">シンプル</a></button>
-                        <button class="button is-size-65"><a href="../recent/">新しいイベント</a></button>
-                        <button class="button is-size-65 is-static"><a href="../video/">動画・ライブ</a></button>
-                    </div>
-                    </p>
+                    <div class="buttons has-addons jaja-calendar-navigation" data-current="video"></div>
                 </div>
 
                 <h3 class="title is-size-6">主催者向け：掲載を申請する</h3>
@@ -87,10 +81,22 @@
         </section>
 
         <section class="section" id="videos">
-            <h3 class="title is-size-5">モルック動画・ライブ</h3>
-            <p class="subtitle is-size-65">最近投稿された動画やライブ配信を表示 <a
+            <h3 class="title is-size-5" id="videos-title">モルック動画・ライブ</h3>
+            <p class="subtitle is-size-65" id="videos-subtitle">最近投稿された動画やライブ配信を表示 <a
                     href="https://docs.google.com/forms/d/e/1FAIpQLSdPBFs0j5rdDV8-NAwpTcJeHu7vAXMKZSLewAdbAKnwCl_UYA/viewform?usp=publish-editor"
                     target="_blank" class="has-text-weight-bold">掲載チャンネル追加の依頼はこちらまで</a></p>
+            <div class="control m-2">
+                <label class="label has-background-primary-90 px-2 is-size-65">投稿・配信日</label>
+                <div class="jaja-calendar-date-picker-wrapper" data-events-target="videos"></div>
+            </div>
+            <div class="buttons has-addons mb-3" role="group" aria-label="動画の種類">
+                <button type="button" class="button is-size-65 is-primary video-type-filter" data-video-filter="all"
+                    aria-pressed="true">すべて</button>
+                <button type="button" class="button is-size-65 is-light video-type-filter" data-video-filter="video"
+                    aria-pressed="false">動画</button>
+                <button type="button" class="button is-size-65 is-light video-type-filter" data-video-filter="short"
+                    aria-pressed="false">ショート</button>
+            </div>
             <div class="content" id="">
                 <table class="table is-fullwidth is-narrow is-size-65 is-striped" id="recent-videos">
                     <thead>

@@ -33,7 +33,7 @@
     <script src="../../../script/points/points_common.js"></script>
     <script src="../../../script/points/tournament/list.js"></script>
 
-    <title>大会一覧｜モルックオープン大会ポイントランキング｜全国モルックカレンダー</title>
+    <title>大会一覧｜モルックオープン大会ヒストリー｜全国モルックカレンダー</title>
 </head>
 
 <body>
@@ -51,7 +51,7 @@
         <section class="hero is-danger pt-5">
             <div class="hero-body">
                 <h1 class="title is-size-2 has-text-light">大会一覧
-                    <p class="subtitle has-text-light">ポイントランキングに記録された大会の一覧</p>
+                    <p class="subtitle has-text-light">オープン大会ヒストリーに記録された大会の一覧</p>
                 </h1>
             </div>
         </section>
@@ -60,7 +60,7 @@
         <section class="section">
             <nav class="breadcrumb mb-2" aria-label="breadcrumbs">
                 <ul class="is-size-65">
-                    <li><a href="../../">ポイントランキング</a></li>
+                    <li><a href="../../">オープン大会ヒストリー</a></li>
                     <li class="is-active">大会結果</li>
                     <li class="is-active"><a href="./" aria-current="page">大会一覧</a></li>
                 </ul>
@@ -68,7 +68,7 @@
             <div class="content">
                 <div class="content">
                     <p>
-                        <a href="#whatis">ポイントランキング(β)とは？</a>
+                        <a href="../../#whatis">オープン大会ヒストリーとは？</a>
                     </p>
                 </div>
 
@@ -125,8 +125,14 @@
                     </div>
                     <div class="column is-12">
                         <div class="field">
+                            <span class="label is-size-65">開催日</span>
+                            <div class="jaja-calendar-date-picker-wrapper" data-events-target="tounament-list"></div>
+                        </div>
+                    </div>
+                    <div class="column is-12">
+                        <div class="field">
                             <div class="is-flex is-align-items-center is-flex-wrap-wrap">
-                                <label class="label is-size-65 mb-0">大会シリーズ ※2件以上のみ表示</label>
+                                <label class="label is-size-65 mb-0">大会シリーズ ※全シーズンで2件以上のみ表示</label>
                                 <button type="button" id="clear-series-filter"
                                     class="button is-small ml-2 mb-2">クリア</button>
                             </div>
@@ -158,9 +164,11 @@
         <!-- result table -->
         <section class="section" id="tounament-list">
             <p class="mb-2 is-size-65">
-                <i class="las la-ghost has-text-grey mr-1 is-size-5"></i>: システム登録外の選手・チーム<br />
-                ※ポイントランキングに登録された大会のみが表示されます。<br />
-                ※大会ティアは最大ポイントによって決定されており、大会自体の規模や価値、評価を示すものではありません。<br />
+                <i class="las la-ghost has-text-grey mr-1 is-size-5"></i>: システム未登録の選手・チーム<br />
+                <i class="las la-table has-text-grey mr-1 is-size-5"></i>: 結果詳細リンクあり<br />
+                <i class="las la-globe has-text-grey mr-1 is-size-5"></i>: SNSリンクあり<br />
+                ※大会ヒストリーに登録された大会のみが表示されます。<br />
+                ※大会ティアは参加チーム／名数による機械的な表示であり、大会自体の規模や価値、評価を示すものではありません。<br />
             </p>
             <div class="table-container">
                 <table class="table is-narrow is-fullwidth">
@@ -183,7 +191,7 @@
             <div class="content">
                 <div class="content">
                     <p>
-                        <a href="#whatis">ポイントランキング(β)とは？</a>
+                        <a href="../../#whatis">オープン大会ヒストリーとは？</a>
                     </p>
                 </div>
 
@@ -205,7 +213,7 @@
         <!-- whatis -->
         <section class="section" id="whatis">
             <div class="content">
-                <h3 class="title is-size-5">オープン大会ポイントランキング(β)とは</h3>
+                <h3 class="title is-size-5">モルックオープン大会ヒストリーとは</h3>
                 <div class="block is-size-65">
                     <p>日本国内のモルックオープン大会（エントリー条件がない大会）で上位入賞後、選手本人が本HPに申請することでポイントが加算されます。</p>
                     <p>以下のフォームを送信することにより、モルック選手であれば誰でも参加することが可能です。</p>

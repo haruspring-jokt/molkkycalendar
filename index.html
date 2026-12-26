@@ -30,6 +30,7 @@
         integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
     <script src="./script/script.js"></script>
     <script src="./script/jaja_constants.js"></script>
+    <script src="./script/user_event_post.js"></script>
     <script src="./script/top.js"></script>
 
     <title>全国モルックカレンダー｜国内のモルック大会やイベントを紹介</title>
@@ -56,18 +57,16 @@
             </div>
         </section>
 
+        <!-- Menu -->
+        <section class="section pb-0">
+            <div class="columns is-mobile is-multiline" id="top-menu"></div>
+        </section>
+
         <!-- Participant Links -->
         <section class="section">
             <div class="content">
                 <div class="content">
-                    <p class="">
-                    <div class="buttons has-addons">
-                        <button class="button is-size-65 is-static"><a href="./">トップ</a></button>
-                        <button class="button is-size-65"><a href="./simple/">シンプル</a></button>
-                        <button class="button is-size-65"><a href="./recent/">新しいイベント</a></button>
-                        <button class="button is-size-65"><a href="./video/">動画・ライブ</a></button>
-                    </div>
-                    </p>
+                    <div class="buttons has-addons jaja-calendar-navigation" data-current="top"></div>
                     <p>
                         <a href="#videos">最近のモルック動画</a> | <a href="#info">そのほかのおしらせへ</a>
                     </p>
@@ -100,9 +99,8 @@
                         <div class="control m-2">
                             <label class="label has-background-primary-90 px-2 is-size-65">開催日</label>
                             <input type="date" name="calendar-from" class="input is-fullwidth filter-calendar-from" />
-                        </div>
-                        <div class="control m-2">
-                            <input type="date" name="calendar-to" class="input is-fullwidth filter-calendar-to" />
+                            <input type="date" name="calendar-to" class="input is-fullwidth filter-calendar-to mt-2" />
+                            <div class="jaja-calendar-date-picker-wrapper mt-3" data-events-target="events"></div>
                         </div>
                         <div class="control m-2 jaja-calendar-filter-category">
                             <label class="label has-background-primary-90 px-2 is-size-65">イベントの種類</label>
@@ -138,7 +136,8 @@
                     </div>
                     <div class="message-body">
                         <p class="is-size-7 block">
-                            2026-8-4: イベント詳細ページを追加しました。
+                            2026-11-7: 認証済み主催者向けのイベント掲載機能を追加しました。
+                            <br />2026-8-4: イベント詳細ページを追加しました。
                             <br />2025-3-4: 最近投稿されたモルック動画のページを追加しました。
                             <br />2025-11-14: 検索用フィルタの内容が保存されるようになりました。
                             <br />2025-10-26: デザインの変更を行いました。トップページ以外も、順次変更していきます。
@@ -157,8 +156,8 @@
         </section>
 
         <section class="section" id="videos">
-            <h3 class="title is-size-5">モルック動画・ライブ</h3>
-            <p class="subtitle is-size-65">最近投稿された動画やライブ配信を表示 <a
+            <h3 class="title is-size-5" id="videos-title">モルック動画・ライブ</h3>
+            <p class="subtitle is-size-65" id="videos-subtitle">最近投稿された動画やライブ配信を表示 <a
                     href="https://docs.google.com/forms/d/e/1FAIpQLSdPBFs0j5rdDV8-NAwpTcJeHu7vAXMKZSLewAdbAKnwCl_UYA/viewform?usp=publish-editor"
                     target="_blank" class="has-text-weight-bold">掲載チャンネル追加の依頼はこちらまで</a></p>
             <div class="content" id="">

@@ -9,29 +9,320 @@ $(function () {
         $(".navbar-menu").toggleClass("is-active");
     });
     initAmazonBox();
+    // 共通の詳細開閉ハンドラを初期化
+    if (typeof detailOpenEvent === 'function') {
+        detailOpenEvent();
+    }
 });
 
+/** 全ページ共通のヘッダーとフッターを追加する。 */
 function commonPageSetting() {
     appendHeader();
     appendFooter();
+    renderCalendarNavigation();
 }
 
+/** カレンダー各ページの連結メニューを表示する。 */
+function renderCalendarNavigation() {
+    const root = getRelativePathToSiteRoot();
+    const items = [
+        { page: 'top', title: 'トップ', path: '' },
+        { page: 'official', title: '公式大会', path: 'official/' },
+        { page: 'circuit', title: 'サーキット大会', path: 'circuit/list/' },
+        { page: 'simple', title: 'シンプル表示', path: 'simple/' },
+        { page: 'recent', title: '新しいイベント', path: 'recent/' },
+        { page: 'video', title: '動画・ライブ', path: 'video/' }
+    ];
+
+    $('.jaja-calendar-navigation').each(function () {
+        const currentPage = $(this).data('current');
+        const visibleItems = currentPage === 'top'
+            ? items.filter(item => item.page === 'top' || item.page === 'simple')
+            : items;
+        $(this).html(visibleItems.map(item => {
+            const current = item.page === currentPage;
+            return `<a class="button is-size-65 has-text-link${current ? ' is-static' : ''}" href="${root}${item.path}"${current ? ' aria-current="page"' : ''}>${item.title}</a>`;
+        }).join(''));
+    });
+}
+
+/** メニューカードを表示する。 */
+function renderMenuCards(selector, menuItems) {
+    $(selector).html(menuItems.map(({ title, href, image, background, textColor = '' }) => {
+        const externalLink = new URL(href, location.href).origin !== location.origin;
+        return `
+        <a class="column is-half" href="${href}"${externalLink ? ' target="_blank" rel="noopener noreferrer"' : ''}>
+            <div class="card">
+                <div class="card-image">
+                    <figure class="image is-3by1 jaja-menu-image">
+                        <img src="${image}" alt="" style="object-fit: cover;">
+                    </figure>
+                </div>
+                <div class="card-content px-3 pt-2 pb-3 ${background}">
+                    <p class="title is-size-6 ${textColor}">${title}${externalLink ? ' <i class="las la-external-link-alt" aria-hidden="true"></i>' : ''}</p>
+                </div>
+            </div>
+        </a>
+    `;
+    }).join(''));
+}
+
+/** 現在のページからサイトのルートまでの相対パスを返す。 */
 function getRelativePathToSiteRoot() {
     const normalizedPath = (location.pathname || '/').replace(/index\.html$/i, '').replace(/\/+$/, '');
     const segments = normalizedPath.split('/').filter(Boolean);
     return segments.length === 0 ? './' : '../'.repeat(segments.length);
 }
 
+/** イベントデータで利用可能な識別子を優先順に取得する。 */
 function getEventIdentifier(event) {
     return event?.serial ?? event?.id ?? event?.event_id ?? event?.eventId ?? event?.eventID ?? '';
 }
 
+/** イベント詳細ページへのリンクを作成する。 */
 function getEventDetailHref(event) {
     const serial = getEventIdentifier(event);
     if (!serial) {
         return '#';
     }
     return `${getRelativePathToSiteRoot()}article/?serial=${encodeURIComponent(serial)}`;
+}
+
+/** 自動投稿されたイベントに表示するアイコンを作成する。 */
+function createAutoCreatedEventIcon(event) {
+    return event['isAutoCreated'] === true
+        ? ' <i class="las la-robot has-text-primary" aria-label="自動投稿"></i>'
+        : '';
+}
+
+/** 詳細欄を開閉する共通のクリック操作を登録する。 */
+function detailOpenEvent() {
+    $(document).on('click', '.jaja-display-click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const $click = $(this);
+        const $target = $click.nextAll('.jaja-display-target').first();
+        if (!$target.length) return;
+
+        // アイコン要素（最初の .las を想定）
+        const $icon = $click.find('i.las').first();
+
+        if ($target.hasClass('jaja-display-none')) {
+            // 開く
+            $target.removeClass('jaja-display-none');
+            if ($icon.length) {
+                $icon.removeClass('la-angle-right').addClass('la-angle-down');
+            }
+        } else {
+            // 閉じる
+            $target.addClass('jaja-display-none');
+            if ($icon.length) {
+                $icon.removeClass('la-angle-down').addClass('la-angle-right');
+            }
+        }
+    });
+}
+
+/** イベント画像または代替画像のHTMLを作成する。 */
+function createImageDiv(event, i, href = getEventDetailHref(event)) {
+    if (event['image']) {
+        return `
+            <figure class="image is-fullwidth jaja-card-image">
+                <a class="" href="${href}">
+                    <img src="${event['image']}" alt="image of ${event['eventName']}" />
+                </a>
+            </figure>
+        `;
+    } else {
+        return `
+            <figure class="image is-fullwidth jaja-card-image-default">
+                <img src="https://bulma.io/assets/images/placeholders/1280x960.png"
+                    alt="Placeholder image" />
+            </figure>
+        `;
+    }
+}
+
+/** 特集記事がある場合に記事へのリンクを作成する。 */
+function createArticleLink(article) {
+    if (article) {
+        return `<a href="${article}" target="_blank" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i
+                class="las la-link"></i>特集</a>`;
+    } else {
+        return '';
+    }
+}
+
+/** 特集記事または注目指定がある場合に注目ラベルを作成する。 */
+function createDetailLabel(article, pickupSerial) {
+    if (article || pickupSerial) {
+        return `
+            <span class="tag m-1 is-warning shadow has-text-weight-bold">注目</span>
+        `;
+    } else {
+        return '';
+    }
+}
+
+/** トップページ基準のイベントカードHTMLを作成する。 */
+function createEventCardHtml(event, index = 0, options = {}) {
+    const eventDate = new Date(event['eventDate']);
+    const hasValidDate = !Number.isNaN(eventDate.getTime());
+    const formattedDate = hasValidDate
+        ? `${eventDate.getFullYear()}-${eventDate.getMonth() + 1}-${eventDate.getDate()}`
+        : '';
+    const week = ['日', '月', '火', '水', '木', '金', '土'];
+    const weekday = hasValidDate ? `(${week[eventDate.getDay()]})` : '';
+    const weekdayColor = weekday === '(土)' ? 'has-text-info-50' : weekday === '(日)' ? 'has-text-danger-50' : '';
+    const eventTime = [event['eventStart'], event['eventEnd']].filter(Boolean).join(' - ');
+    const category = event['category'];
+    const categoryColor = {
+        '大会': 'is-link',
+        '大会（長期）': 'is-success',
+        '体験会': 'is-light',
+        '練習会': 'is-light',
+        'ブース': 'is-light',
+        'その他': 'is-light'
+    }[category] || 'is-light';
+    const dataTag = createDataTag(event);
+    const hasCircuit = Boolean(event['circuitId'] && event['circuitName']);
+    const detailHref = getEventDetailHref(event);
+    const safeHref = escapeEventCardHtml(detailHref);
+    const safeEvent = {
+        ...event,
+        image: escapeEventCardHtml(event['image']),
+        eventName: escapeEventCardHtml(event['eventName'])
+    };
+    const imageArea = createImageDiv(safeEvent, index, safeHref);
+    const prefectureName = event['prefecture']
+        ? (event['prefecture'].slice(-3) === 'その他' ? event['prefecture'].slice(0, -3) : event['prefecture'])
+        : '';
+    const prefecture = prefectureName
+        ? `<span class="tag m-1 is-primary is-light shadow has-text-weight-bold">${escapeEventCardHtml(prefectureName)}</span>`
+        : '';
+    const categoryLabel = category
+        ? hasCircuit && isCompetition(category)
+            ? `<span class="tags has-addons m-1">
+                <span class="tag ${categoryColor} shadow has-text-weight-bold">${escapeEventCardHtml(category)}</span>
+                <span class="tag has-background-grey has-text-light shadow has-text-weight-bold">サーキット</span>
+            </span>`
+            : `<span class="tag m-1 ${categoryColor} shadow has-text-weight-bold">${escapeEventCardHtml(category)}</span>`
+        : '';
+    const composition = event['composition'] && isCompetition(category)
+        ? `<span class="tag m-1 is-light shadow has-text-weight-bold">${escapeEventCardHtml(event['composition'])}</span>`
+        : '';
+    const detailLabel = createDetailLabel(event['article'], event['pickupSerial']);
+
+    const now = new Date();
+    const updateDateObj = new Date(event['updateDate']);
+    const hasValidUpdateDate = !Number.isNaN(updateDateObj.getTime());
+    const isNew = isNewCommonEvent(event, now);
+    const isUpdated = hasValidUpdateDate && isRecentCommonEvent(isNew, now, updateDateObj);
+    const newEventIcon = isNew ? '<i class="las la-leaf has-text-success"></i>' : '';
+    const updateIcon = isUpdated ? '<i class="las la-angle-double-up has-text-info"></i>' : '';
+    const seriesName = hasCircuit
+        ? `<a class="has-text-link" href="${getRelativePathToSiteRoot()}circuit/race/?cirid=${encodeURIComponent(event['circuitId'])}"><i class="las la-flag-checkered"></i> ${escapeEventCardHtml(event['circuitName'])}</a>／`
+        : event['seriesName']
+            ? `<span><i class="las la-scroll"></i> ${escapeEventCardHtml(event['seriesName'])}</span>／`
+            : '';
+    const org = event['org']
+        ? event['orgId']
+            ? `<a href="/organizer/?orgId=${encodeURIComponent(event['orgId'])}" class="has-text-link"><i class="las la-user"></i> ${escapeEventCardHtml(event['org'])}</a>`
+            : `<i class="las la-user"></i> ${escapeEventCardHtml(event['org'])}`
+        : '';
+    const title = escapeEventCardHtml(event['eventName'] || '名称未設定');
+    const eventTitle = `<a class="text-" href="${safeHref}">${title}${createAutoCreatedEventIcon(event)}</a>`;
+
+    const detailRows = [];
+    if (event['place']) {
+        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event['prefecture'] || ''} ${event['place']}`)}`;
+        detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('会場')}<a class="has-text-link" href="${mapUrl}" target="_blank">${escapeEventCardHtml(event['place'])}</a></p>`);
+    }
+    if (isCompetition(category)) {
+        const compositionText = createComposition(
+            event['composition'] || '', event['maxMember'] || '', event['minMember'] || '', event['rule'] || ''
+        ).trim();
+        if (compositionText) {
+            detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('ルール')}${escapeEventCardHtml(compositionText)}</p>`);
+        }
+        if (event['teamNum']) {
+            detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('定員')}${escapeEventCardHtml(event['teamNum'])}</p>`);
+        }
+        if (event['entryStart']) {
+            detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('エントリー')}${escapeEventCardHtml(event['entryStart'])}</p>`);
+        }
+    }
+    if (event['entryFee']) {
+        detailRows.push(`<p class="is-size-7 my-1">${createDefaultTagClass('参加費')}${escapeEventCardHtml(event['entryFee'])}</p>`);
+    }
+    const remarks = [event['entryRemarks'], event['remarks']].filter(Boolean)
+        .map(value => escapeEventCardHtml(value).replace(/\r\n|\r|\n/g, '<br>'))
+        .join('<br>');
+    if (remarks) {
+        detailRows.push(`<div class="notification p-0 my-2 mx-1 is-size-7 has-background-white-ter"><p class="p-2">${remarks}</p></div>`);
+    }
+    if (hasValidUpdateDate) {
+        const updateDate = `${updateDateObj.getFullYear()}-${updateDateObj.getMonth() + 1}-${updateDateObj.getDate()}`;
+        detailRows.push(`<p class="is-size-8 has-text-grey mt-1">${isUpdated || isNew ? '<span class="has-text-success">' : ''}更新日: ${updateDate}${isUpdated || isNew ? '</span>' : ''}</p>`);
+    }
+    const details = detailRows.length
+        ? `<div class="content">
+                <p class="is-fullwidth has-text-primary is-size-65 jaja-display-click mb-1 has-text-weight-semibold">
+                    <span class="jaja-display-click-text">くわしくみる</span>
+                    <i class="las la-angle-right is-size-6 ml-2 pt-1 has-text-primary"></i></p>
+                <div class="jaja-display-none jaja-display-target">
+                    <div class="jaja-event-card-detail-list py-1 pl-1 jaja-event-detail-border">${detailRows.join('')}</div>
+                </div>
+            </div>`
+        : '';
+    const source = event['source']
+        ? `<a href="${escapeEventCardHtml(event['source'])}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-link"></i>ソース</a>`
+        : '';
+    const gCalLink = hasValidDate
+        ? `<a href="${escapeEventCardHtml(createGoogleCalendarLink(event['eventDate'], event['eventStart'], event['eventEnd'], event['eventName'], event['article'] || event['source']))}" target="_blank" rel="noopener noreferrer" class="card-footer-item is-size-65 p-2 has-text-weight-bold"><i class="las la-plus-circle"></i>カレンダー</a>`
+        : '';
+    const articleLink = createArticleLink(event['article']);
+    const footer = source || gCalLink || articleLink
+        ? `<footer class="card-footer">${source}${gCalLink}${articleLink}</footer>`
+        : '';
+    const extraClass = options.cardClass ? ` ${options.cardClass}` : '';
+    const interactiveAttributes = options.interactive
+        ? ` data-href="${safeHref}" role="group" aria-label="${title}の詳細" tabindex="0"`
+        : '';
+
+    return `
+        <div class="card filter-item ${dataTag} mb-3${extraClass}" data-tag="${dataTag}"${interactiveAttributes}>
+            <div class="card-image">
+                <div class="tag-overlay jaja-tags">${prefecture}${categoryLabel}${composition}${detailLabel}</div>
+                ${imageArea}
+            </div>
+            <div class="card-content px-3 py-1">
+                <div class="content">
+                    ${hasValidDate ? `<span class="subtitle is-size-65 is-middle"><i class="lar la-calendar"></i> ${formattedDate} <span class="${weekdayColor}">${weekday}</span> ${escapeEventCardHtml(eventTime)}</span>` : ''}
+                    <p class="title is-5 mb-0 mt-1 has-text-link">${newEventIcon}${updateIcon}${eventTitle}</p>
+                    ${seriesName || org ? `<p class="subtitle is-size-7 has-text-grey mb-2 mt-0">${seriesName}${org}</p>` : ''}
+                    ${details}
+                </div>
+            </div>
+            ${footer}
+        </div>
+    `;
+}
+
+function createDefaultTagClass(name) {
+    return `<span class="tag narrow mx-1 is-light p-1 has-text-weight-semibold">${name}</span>`;
+}
+
+function escapeEventCardHtml(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 /*
@@ -51,11 +342,14 @@ function appendHeader() {
         recent: "./recent/",
         simple: "./simple/",
         video: "./video/",
+        circuit: "./circuit/list/",
+        official: "./official/",
         points: "./points/",
         jajablog: JajaConstants.blog,
         twitter: JajaConstants.twitter,
         youtube: JajaConstants.youtube,
         suzuri: JajaConstants.suzuri,
+        tulos: JajaConstants.tulos,
         archive2026: JajaConstants.archive2026,
         archive2025: JajaConstants.archive2025,
         archive2024: JajaConstants.archive2024,
@@ -91,20 +385,23 @@ function appendHeader() {
             <div id="navbarBasicExample" class="navbar-menu">
                 <div class="navbar-start">
                     <a class="navbar-item has-text-light" href="${links.recent}">新規イベント</a>
-                    <a class="navbar-item has-text-light" href="${links.simple}">シンプル版</a>
-                    <a class="navbar-item has-text-light" href="${links.video}">動画・ライブ</a>
-                    <a class="navbar-item has-text-light" href="${links.points}">ポイントランキング</a>
+                    <a class="navbar-item has-text-light" href="${links.points}">OP大会ヒストリー</a>
+                    <a class="navbar-item has-text-light" href="${links.tulos}">画像作成</a>
                     <div class="navbar-item has-dropdown is-hoverable">
                         <a class="navbar-link has-text-light">More</a>
                         <div class="navbar-dropdown">
                             <a class="navbar-item has-text-primary-50" href="${links.jajablog}" target="_blank">全国モルックカレンダーニュースブログ</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.official}" target="_blank">公式大会</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.circuit}" target="_blank">サーキット型大会</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.simple}" target="_blank">シンプル版</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.video}" target="_blank">動画・ライブ</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.formFormat}" target="_blank">掲載申請フォーム</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.formFree}" target="_blank">掲載申請フォーム（フリーフォーマット）</a>
+                            <a class="navbar-item has-text-primary-50" href="${links.formOther}" target="_blank">その他お問い合わせ</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2026}" target="_blank">過去のイベント 2026年版</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2025}" target="_blank">過去のイベント 2025年版</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2024}" target="_blank">過去のイベント 2024年版</a>
                             <a class="navbar-item has-text-primary-50" href="${links.archive2023}" target="_blank">過去のイベント 2023年版</a>
-                            <a class="navbar-item has-text-primary-50" href="${links.formFormat}" target="_blank">掲載申請フォーム</a>
-                            <a class="navbar-item has-text-primary-50" href="${links.formFree}" target="_blank">掲載申請フォーム（フリーフォーマット）</a>
-                            <a class="navbar-item has-text-primary-50" href="${links.formOther}" target="_blank">その他お問い合わせ</a>
                         </div>
                     </div>
                 </div>
@@ -135,11 +432,15 @@ function appendFooter() {
         logo: "./asset/logo.png",
         recent: "./recent/",
         simple: "./simple/",
+        video: "./video/",
+        circuit: "./circuit/list/",
+        official: "./official/",
         points: "./points/",
         jajablog: JajaConstants.blog,
         twitter: JajaConstants.twitter,
         youtube: JajaConstants.youtube,
         suzuri: JajaConstants.suzuri,
+        tulos: JajaConstants.tulos,
         archive2026: JajaConstants.archive2026,
         archive2025: JajaConstants.archive2025,
         archive2024: JajaConstants.archive2024,
@@ -168,7 +469,10 @@ function appendFooter() {
                 <li><a class="content ${textSize} ${textClass}" href="${links.recent}">新規イベント</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.simple}">シンプル版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.video}">動画・ライブ</a></li>
-                <li><a class="content ${textSize} ${textClass}" href="${links.points}">独自ポイントランキング</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.circuit}">サーキット型大会</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.official}">公式大会</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.points}">OP大会ヒストリー</a></li>
+                <li><a class="content ${textSize} ${textClass}" href="${links.tulos}">モルック画像ジェネレーター</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2026}" target="_blank">過去のイベント 2026年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2025}" target="_blank">過去のイベント 2025年版</a></li>
                 <li><a class="content ${textSize} ${textClass}" href="${links.archive2024}" target="_blank">過去のイベント 2024年版</a></li>
@@ -196,8 +500,14 @@ function appendFooter() {
     $('.footer').addClass('has-background-primary');
 }
 
+/** イベント掲載申請とお問い合わせへの共通導線を追加する。 */
 function appendCommonEventInfoForm() {
     $(".jaja-calendar-event-info-form").append(`
+            <p class="m-2">
+                <button type="button" class="button is-success has-text-white-bis is-fullwidth is-small" id="open-immediate-event-post-modal">
+                    <i class="las la-bolt mx-1 is-size-5"></i>イベント掲載（認証済み主催者向け）
+                </button>
+            </p>
             <p class="m-2">
                 <a class=""
                     href="${JajaConstants.formFormat}"
@@ -217,8 +527,10 @@ function appendCommonEventInfoForm() {
                         <i class="las la-file-upload mx-1 is-size-5 has-text-success"></i>その他各種お問い合わせ</button></a>
             </p>
         `);
+    appendImmediateEventPostModal();
 }
 
+/** ポイントランキングページに共通リンクを追加する。 */
 function appendCommonPointsSiteLinks() {
     const depth = location.pathname.split("/").length - 1;
     const addPath = (depth === 2 ? "../" : depth === 3 ? "../../" : "");
@@ -249,6 +561,7 @@ function appendCommonPointsSiteLinks() {
         `);
 }
 
+/** ポイントランキング向けの申請フォームへのリンクを追加する。 */
 function appendCommonPointsInfoForm() {
     $(".jaja-calendar-points-info-form").append(`
             <p class="m-2">
@@ -269,16 +582,24 @@ function appendCommonPointsInfoForm() {
                         <i class="las la-question mx-1 is-size-5"></i>申請方法について</button></a>
             </p>
         `);
+    $('.jaja-calendar-points-info-form[data-show-contact]').append(`
+            <p class="m-2">
+                <a href="${JajaConstants.formOther}" target="_blank"><button
+                        class="button is-dark is-fullwidth is-small is-outlined">
+                        <i class="las la-file-upload mx-1 is-size-5"></i>その他各種お問い合わせ</button></a>
+            </p>
+        `);
 }
 
-function appendCommonSiteLinks() {
+/** カレンダーに共通の関連サイトへのリンクを追加する。 */
+function appendCommonSiteLinks({ excludeMenuCards = false } = {}) {
     const depth = location.pathname.split("/").length - 1;
     const addPath = (depth === 2 ? "../." : depth === 3 ? "../../." : "") + "/points";
-    $(".jaja-calendar-site-links").append(`
+    const cardLinks = excludeMenuCards ? '' : `
             <p class="m-2">
                 <a class="" href="${addPath}"><button class="button is-danger is-fullwidth is-small">
                         <i class="las la-trophy has-text-light mx-1 is-size-5"></i>
-                        <span class="has-text-light">独自ポイントランキング</span></button></a>
+                        <span class="has-text-light">モルックオープン大会ヒストリー</span></button></a>
             </p>
             <p class="m-2">
                 <a class="" href="${JajaConstants.blog}" target="_blank"><button
@@ -286,6 +607,9 @@ function appendCommonSiteLinks() {
                             class="las la-newspaper mx-1 is-size-5 has-text-light"></i>
                         <span class="has-text-light">全国モルックカレンダーニュースブログ</span></button></a>
             </p>
+        `;
+    $(".jaja-calendar-site-links").append(`
+            ${cardLinks}
             <p class="m-2">
                 <a class="" href="${JajaConstants.twitter}" target="_blank"><button
                         class="button is-info is-fullwidth is-small"><i
@@ -301,6 +625,7 @@ function appendCommonSiteLinks() {
         `);
 }
 
+/** 共通の広告表示欄を追加する。 */
 function appendCommonGoogleAds() {
     $(".jaja-calendar-google-ads").append(`
             <script async
@@ -356,6 +681,78 @@ function initAmazonBox() {
  * ===================================================
  */
 
+const eventJsonRequests = new Map();
+let dateFilterEventRequestId = 0;
+
+function getCurrentEventYear() {
+    return Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(new Date()));
+}
+
+/** 同じJSONの重複取得を防ぎ、失敗した場合は再試行できるようにする。 */
+function fetchEventJson(year) {
+    const key = year === undefined ? 'current' : String(year);
+    if (!eventJsonRequests.has(key)) {
+        const url = year === undefined
+            ? JajaConstants.molkkyCalendarStorage.events
+            : JajaConstants.molkkyCalendarStorage.eventsForYear(year);
+        const request = new Promise((resolve, reject) => {
+            $.ajax({ url, type: 'GET', dataType: 'json' })
+                .done(datas => {
+                    if (!Array.isArray(datas)) {
+                        reject(new Error(`Invalid event list format: ${url}`));
+                        return;
+                    }
+                    resolve(datas);
+                })
+                .fail((jqXHR, textStatus) => reject(new Error(`Failed to fetch ${url}: ${textStatus}`)));
+        });
+        eventJsonRequests.set(key, request);
+        request.catch(() => eventJsonRequests.delete(key));
+    }
+    return eventJsonRequests.get(key);
+}
+
+function getPastEventYears(fromYear, toYear = getCurrentEventYear() - 1) {
+    const years = [];
+    for (let year = Math.min(toYear, getCurrentEventYear() - 1);
+        year >= Math.max(fromYear, JajaConstants.molkkyCalendarStorage.firstEventYear); year--) {
+        years.push(year);
+    }
+    return years;
+}
+
+/** 同一イベントが移行中に複数のJSONにある場合は、先に読み込んだデータを優先する。 */
+function mergeEventLists(...lists) {
+    const seen = new Set();
+    return lists.flat().filter(event => {
+        const id = getEventIdentifier(event);
+        if (id === '' || id === null || id === undefined) {
+            return true;
+        }
+        const key = String(id);
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
+}
+
+async function fetchEventsForYears(years, onUpdate) {
+    let events = await fetchEventJson();
+    if (onUpdate) onUpdate(events, years.length);
+    for (const [index, year] of years.entries()) {
+        events = mergeEventLists(events, await fetchEventJson(year));
+        if (onUpdate) onUpdate(events, years.length - index - 1);
+    }
+    return events;
+}
+
+function compareEventDates(a, b) {
+    return getEventDateInJapan(a).localeCompare(getEventDateInJapan(b))
+        || (Number(a.sortKey) - Number(b.sortKey) || 0);
+}
+
 /**
  * 最近のカレンダーイベント取得
  * @param {*} isInit 
@@ -388,39 +785,63 @@ async function fetchRecentEvents(isInit, param) {
  * @returns 
  */
 async function fetchNewEvents(isInit, param) {
-    const publicUrl = JajaConstants.molkkyCalendarStorage.events;
+    const requestId = ++dateFilterEventRequestId;
+    try {
+        const fromYear = Number(String(param.calendarFrom || '').slice(0, 4));
+        const toYear = Number(String(param.calendarTo || '').slice(0, 4));
+        const years = fromYear && toYear ? getPastEventYears(fromYear, toYear) : [];
+        const datas = await fetchEventsForYears(years);
+        if (requestId === dateFilterEventRequestId) {
+            dateFilterCalendarEvents = mergeEventLists(datas, dateFilterCalendarEvents || []);
+            refreshDateFilterCalendar();
+        }
+        return datas.filter(event => {
+            const isCorrectSk = isInit ? event.sk.slice(0, 1) == "0" : true;
+            const eventDate = getEventDateInJapan(event);
+            const isPrefectureMatch = param.prefecture === "00" || isEqualsPrefectureCodeAndName(param.prefecture, event.prefecture);
+            return isCorrectSk && eventDate && param.calendarFrom && param.calendarTo
+                && eventDate >= param.calendarFrom && eventDate <= param.calendarTo && isPrefectureMatch;
+        });
+    } catch (error) {
+        if (requestId === dateFilterEventRequestId) {
+            dateFilterCalendarEvents = null;
+            refreshDateFilterCalendar();
+        }
+        throw error;
+    }
+}
+
+/** 開催日時を日本時間の yyyy-MM-dd に変換する。不正な日時は空文字を返す。 */
+function getEventDateInJapan(event) {
+    const eventTime = new Date(event.eventDate).getTime();
+    return Number.isNaN(eventTime)
+        ? ''
+        : new Date(eventTime + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 主催者IDに一致する主催者情報を取得する。 */
+async function fetchOrganizerById(orgId) {
+    const publicUrl = JajaConstants.molkkyCalendarStorage.org;
     return new Promise((resolve, reject) => {
         $.ajax({
             url: publicUrl,
             type: 'GET',
             dataType: 'json'
-        })
-            .done(function (datas) {
-                const filteredDatas = datas.filter((event) => {
-                    // ソートキーのチェック
-                    const isCorrectSk = isInit ? event.sk.slice(0, 1) == "0" : true;
-
-                    // JST変換・0:00:00化
-                    const dateObj = new Date(event.eventDate);
-                    dateObj.setHours(dateObj.getHours() + 9);
-                    const eventDateZero = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-
-                    const fromDateObj = new Date(param['calendarFrom'] + "T00:00:00+09:00");
-                    const toDateObj = new Date(param['calendarTo'] + "T23:59:59+09:00");
-
-                    const isPrefectureMatch = param['prefecture'] === "00" || isEqualsPrefectureCodeAndName(param['prefecture'], event.prefecture);
-
-                    return isCorrectSk
-                        && eventDateZero >= fromDateObj
-                        && eventDateZero <= toDateObj
-                        && isPrefectureMatch;
-                });
-                resolve(filteredDatas);
-            })
-            .fail(function (jqXHR, textStatus, errorThrown) {
-                reject(new Error(`Failed to fetch events: ${textStatus}`));
-            });
+        }).done(function (datas) {
+            const organizer = datas.find((item) => String(item.orgId || '').toUpperCase() === String(orgId || '').toUpperCase());
+            resolve(organizer);
+        }).fail(function (jqXHR, textStatus, errorThrown) {
+            reject(new Error(`Failed to fetch organizer: ${textStatus}`));
+        });
     });
+}
+
+/** 主催者IDに一致するイベントを取得する。 */
+async function fetchEventsByOrgId(orgId, onUpdate) {
+    const filterEvents = events => events.filter(event => String(event.orgId || '').toUpperCase() === String(orgId || '').toUpperCase());
+    const years = getPastEventYears(JajaConstants.molkkyCalendarStorage.firstEventYear);
+    const events = await fetchEventsForYears(years, onUpdate && (datas => onUpdate(filterEvents(datas))));
+    return filterEvents(events);
 }
 
 /**
@@ -452,10 +873,11 @@ async function fetchRecentVideos(num) {
 
 /**
  * ポイントランキングページの順位表データを返す
+ * @param {String} season シーズンキー。例: 2526, 2627
  * @returns 順位表データ
  */
-async function fetchStandings() {
-    const publicUrl = JajaConstants.molkkyCalendarStorage.points.currentSeason;
+async function fetchStandings(season = JajaConstants.currentSeason) {
+    const publicUrl = JajaConstants.molkkyCalendarStorage.points.getSeasonUrl(season);
     return new Promise((resolve, reject) => {
         $.ajax({
             url: publicUrl,
@@ -468,7 +890,7 @@ async function fetchStandings() {
             resolve(filteredDatas);
         })
             .fail(function (jqXHR, textStatus, errorThrown) {
-                reject(new Error(`Failed to fetch events: ${textStatus}`));
+                reject(new Error(`Failed to fetch standings for season ${season}: ${textStatus}`));
             });
     });
 }
@@ -629,6 +1051,7 @@ function initCommonCategoryFilter() {
     applyCategoryFilter();
 }
 
+/** カテゴリフィルターの選択ボタンを追加する。 */
 function appendCategoryFilter() {
     const filters = JajaConstants.categoryFilters;
     filters.forEach(filter => {
@@ -669,6 +1092,8 @@ function categoryFilterEvent() {
             });
         }
         localStorage.setItem('categoryFilter', categoryNum);
+        // 種類の変更に合わせて、リンク可能な日付を更新する。
+        refreshDateFilterCalendar();
     });
 }
 
@@ -700,9 +1125,158 @@ function resetCommonCategoryFilter() {
 /**
  * 共通日付フィルターの初期化
  */
-function initCommonDateFilter() {
+function initCommonDateFilter(calendarOptions = {}) {
     resetCommonDateFilter(false);
     dateChangeEvent();
+    initDateFilterCalendar(calendarOptions);
+}
+
+let dateFilterCalendarMonth; // 現在表示している月
+let dateFilterCalendarEvents = null; // 取得した全イベント。null は未取得または取得失敗
+
+/** 表示中の月を、現在のイベントとフィルター条件で再描画する。 */
+function refreshDateFilterCalendar() {
+    if (dateFilterCalendarMonth) {
+        renderDateFilterCalendar(dateFilterCalendarMonth);
+    }
+}
+
+/** 指定した月のカレンダーと、その月のイベントへの日付リンクを描画する。 */
+function renderDateFilterCalendar(monthDate, options = {}) {
+    if (!$('.jaja-calendar-date-picker-wrapper').length) {
+        return;
+    }
+    dateFilterCalendarMonth = monthDate;
+    const viewYear = monthDate.getFullYear();
+    const viewMonth = monthDate.getMonth();
+    // 月曜日を先頭として、月初の空欄と末尾の空欄を含むセル数を求める。
+    const firstWeekday = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+    const fromDate = $('.filter-calendar-from').val();
+    const selectedDate = options.selectedDate ?? (fromDate === $('.filter-calendar-to').val() ? fromDate : '');
+    const area = $('.filter-area').val() || '00';
+    const category = localStorage.getItem('categoryFilter') || '0';
+    // 日付範囲には依存せず、エリアと種類に一致するイベントの開催日を集める。
+    const eventDates = options.eventDates ?? new Set((dateFilterCalendarEvents || [])
+        .filter(event => (area === '00' || isEqualsPrefectureCodeAndName(area, event.prefecture))
+            && (category === '0' || createDataTag(event).includes(`event-tag-${category}`)))
+        .map(getEventDateInJapan));
+    const errorMessage = options.errorMessage ?? (!options.eventDates && dateFilterCalendarEvents === null
+        ? 'イベント情報を取得できませんでした。'
+        : '');
+    const allDays = [];
+
+    for (let index = 0; index < totalCells; index++) {
+        const day = index - firstWeekday + 1;
+        if (day >= 1 && day <= daysInMonth) {
+            const dateString = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const isSelected = dateString === selectedDate;
+            // イベントがある日はセル全体をリンクにし、ない日は文字だけを表示する。
+            const content = eventDates.has(dateString)
+                ? `<a href="#${$('.jaja-calendar-date-picker-wrapper').attr('data-events-target')}" class="jaja-calendar-day-link is-block p-1" data-calendar-date="${dateString}"
+                        aria-label="${viewYear}年${viewMonth + 1}月${day}日の${options.itemLabel || 'イベント'}"${isSelected ? ' aria-current="date"' : ''}>${day}</a>`
+                : `<span class="is-block p-1">${day}</span>`;
+            allDays.push(`<td class="has-text-centered p-0${isSelected ? ' has-background-primary-90' : ''}">${content}</td>`);
+        } else {
+            allDays.push('<td></td>');
+        }
+    }
+
+    // 7日ずつまとめて週の行を作る。
+    const calendarRows = [];
+    for (let index = 0; index < allDays.length; index += 7) {
+        calendarRows.push(`<tr>${allDays.slice(index, index + 7).join('')}</tr>`);
+    }
+
+    $('.jaja-calendar-date-picker-wrapper').html(`
+        <div class="box p-3 mb-4">
+            <div class="mb-2" style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;">
+                <div><button type="button" class="button is-ghost is-small px-1 jaja-calendar-month-nav" style="font-size: 0.65rem;" data-offset="-1" aria-label="前の月">« 前月</button></div>
+                <p class="has-text-centered is-size-7 mb-0" aria-live="polite">${viewYear}年${String(viewMonth + 1).padStart(2, '0')}月</p>
+                <div class="is-flex is-justify-content-flex-end">
+                    <button type="button" class="button is-ghost is-small px-1 jaja-calendar-today" style="font-size: 0.65rem;">今日</button>
+                    <button type="button" class="button is-ghost is-small px-1 jaja-calendar-month-nav" style="font-size: 0.65rem;" data-offset="1" aria-label="次の月">次月 »</button>
+                </div>
+            </div>
+            <table class="table is-bordered is-fullwidth is-narrow is-size-7 mb-2" style="table-layout: fixed;">
+                <thead>
+                    <tr>
+                        ${['月', '火', '水', '木', '金', '土', '日'].map(day => `<th scope="col" class="has-text-centered">${day}</th>`).join('')}
+                    </tr>
+                </thead>
+                <tbody>${calendarRows.join('')}</tbody>
+            </table>
+            ${options.clearLabel ? `<button type="button" class="button is-small jaja-calendar-clear"${selectedDate ? '' : ' disabled'}>${options.clearLabel}</button>` : ''}
+            ${errorMessage ? `<p class="has-text-danger is-size-7" role="status">${errorMessage}</p>` : ''}
+        </div>`);
+}
+
+/** 日付入力の値から年月を取り出し、その月を表示する。 */
+function showDateFilterCalendarMonth(dateString) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+        return;
+    }
+    const [year, month] = dateString.split('-').map(Number);
+    renderDateFilterCalendar(new Date(year, month - 1, 1));
+}
+
+/** カレンダーを初期表示し、月移動と日付選択の操作を登録する。 */
+function initDateFilterCalendar(options = {}) {
+    const wrapper = $('.jaja-calendar-date-picker-wrapper');
+    const renderCalendar = month => renderDateFilterCalendar(month, options);
+    const initialDate = options.initialDate || $('.filter-calendar-from').val();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
+        const [year, month] = initialDate.split('-').map(Number);
+        renderCalendar(new Date(year, month - 1, 1));
+    }
+    wrapper.on('click', '.jaja-calendar-month-nav', async function () {
+        const offset = Number($(this).data('offset'));
+        const month = new Date(dateFilterCalendarMonth.getFullYear(), dateFilterCalendarMonth.getMonth() + offset, 1);
+        renderCalendar(month);
+        const year = month.getFullYear();
+        if (!options.eventDates && getPastEventYears(year, year).length) {
+            try {
+                const events = await fetchEventJson(year);
+                dateFilterCalendarEvents = mergeEventLists(dateFilterCalendarEvents || [], events);
+                refreshDateFilterCalendar();
+            } catch (error) {
+                console.error('Error fetching calendar events:', error);
+                if (dateFilterCalendarMonth.getFullYear() === year) {
+                    dateFilterCalendarEvents = null;
+                    refreshDateFilterCalendar();
+                }
+            }
+        }
+    });
+    wrapper.on('click', '.jaja-calendar-today', function () {
+        // 絞り込み条件は変えず、表示する月だけを現在の月に戻す。
+        const today = new Date();
+        renderCalendar(new Date(today.getFullYear(), today.getMonth(), 1));
+    });
+    wrapper.on('click', '.jaja-calendar-day-link', async function (event) {
+        event.preventDefault();
+        const selectedDate = $(this).attr('data-calendar-date');
+        if (!options.skipEventUpdate) {
+            // 開始日と終了日を同日にして、選択した日のイベントに絞り込む。
+            $('.filter-calendar-from').val(selectedDate);
+            $('.filter-calendar-to').val(selectedDate);
+            showDateFilterCalendarMonth(selectedDate);
+            await updateEvents();
+        }
+        if (options.onDateSelect) {
+            options.selectedDate = selectedDate;
+            const [year, month] = selectedDate.split('-').map(Number);
+            renderCalendar(new Date(year, month - 1, 1));
+            await options.onDateSelect(selectedDate);
+        }
+        window.smoothScroll(options.scrollTarget || wrapper.attr('data-events-target'));
+    });
+    wrapper.on('click', '.jaja-calendar-clear', async function () {
+        options.selectedDate = '';
+        renderCalendar(dateFilterCalendarMonth);
+        if (options.onClear) await options.onClear();
+    });
 }
 
 /**
@@ -714,14 +1288,12 @@ function dateChangeEvent() {
         const fromDate = new Date($(this).val());
         const diffDays = parseInt(localStorage.getItem('dateFilterDiff')) || 30;
 
-        // diffDays後の日付を計算
         const toDate = new Date(fromDate);
         toDate.setDate(fromDate.getDate() + diffDays);
 
-        // toの日付を更新
         const toDateString = toDate.toISOString().split('T')[0];
         $('.filter-calendar-to').val(toDateString);
-        // イベントを再取得
+        showDateFilterCalendarMonth($(this).val());
         await updateEvents();
     });
     // toの日付が変更された時のイベントハンドラ
@@ -730,6 +1302,7 @@ function dateChangeEvent() {
         const toDate = new Date($(this).val());
         const diffDays = Math.floor((toDate - fromDate) / (1000 * 60 * 60 * 24));
         localStorage.setItem('dateFilterDiff', diffDays.toString());
+        showDateFilterCalendarMonth($(this).val());
 
         await updateEvents();
     });
@@ -750,6 +1323,7 @@ function resetCommonDateFilter(isForceReset) {
     const toDate = new Date($('.filter-calendar-to').val());
     const diffDays = Math.floor((toDate - fromDate) / (1000 * 60 * 60 * 24));
     localStorage.setItem('dateFilterDiff', diffDays.toString());
+    showDateFilterCalendarMonth(dateParam['from']);
 }
 
 /**
@@ -783,6 +1357,16 @@ function fetchDefaultDateParam() {
     };
 }
 
+/** 保存済みの旧海外コードを移行して返す。 */
+function getStoredAreaFilter() {
+    const areaFilter = localStorage.getItem('areaFilter');
+    if (areaFilter === 'A0') {
+        localStorage.setItem('areaFilter', 'B0');
+        return 'B0';
+    }
+    return areaFilter;
+}
+
 /**
  * 都道府県フィルターの設定
  */
@@ -793,8 +1377,8 @@ function createCommonAreaFilter() {
         $(".filter-area").append($("<option>").val(opt["key"]).text(opt["text"]));
     }
     // ローカルストレージにエリアフィルタ入力履歴がある場合、デフォルト値に設定する
-    if (localStorage.getItem('areaFilter')) {
-        const areaFilter = localStorage.getItem('areaFilter');
+    const areaFilter = getStoredAreaFilter();
+    if (areaFilter) {
         $(".filter-area").val(areaFilter);
     }
     areaFilterEvent();
@@ -807,6 +1391,7 @@ function areaFilterEvent() {
     $('.filter-area').on('change', async function () {
         // ローカルストレージに選択したエリアフィルタを保存
         localStorage.setItem('areaFilter', $(this).val());
+        refreshDateFilterCalendar();
         await updateEvents();
     });
 }
@@ -871,14 +1456,15 @@ function isEqualsPrefectureCodeAndName(code, name) {
         return true;
     }
     const normalizedName = normalizePrefectureName(name);
-    if (code.slice(0, 1) == 'A') {
-        var areaList = JajaConstants.areaList;
-        return areaList[code] && areaList[code].includes(normalizedName);
+    const areaList = JajaConstants.areaList;
+    if (areaList[code]) {
+        return areaList[code].includes(normalizedName);
     }
     var prefectureList = JajaConstants.prefectureList;
     return prefectureList[code] == normalizedName;
 }
 
+/** 都道府県名をフィルターとの照合に使う形式に整える。 */
 function normalizePrefectureName(name) {
     if (!name) {
         return name;
@@ -927,22 +1513,13 @@ function isCompetition(category) {
  * @returns 
  */
 function createComposition(composition, maxMember, minMember, rule) {
-    if (composition == 'チーム') {
-        if (maxMember == "" && minMember == "") {
-            return composition + ' ' + rule;
-        }
-        if (maxMember) {
-            return composition
-                + '（' + minMember + '～' + maxMember + '）'
-                + ' ' + rule;
-        } else {
-            return composition
-                + '（' + minMember + '）'
-                + ' ' + rule;
-        }
-    } else {
-        return composition + ' ' + rule;
-    }
+    const compositionText = String(composition || '').trim();
+    const ruleText = String(rule || '').trim();
+    const memberCounts = [minMember, maxMember].filter(value => value !== '' && value !== null && value !== undefined);
+    const teamSize = compositionText === 'チーム' && memberCounts.length
+        ? `（${memberCounts.join('～')}）`
+        : '';
+    return [compositionText ? `${compositionText}${teamSize}` : '', ruleText].filter(Boolean).join(' ');
 }
 
 /**
