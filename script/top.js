@@ -34,7 +34,7 @@ function setupTopMenuCards() {
 
 async function initSetting() {
 
-    const prefecture = localStorage.getItem('areaFilter');
+    const prefecture = getStoredAreaFilter();
     var dateParam = fetchDefaultDateParam();
     await fetchTopPageEvents(true, {
         'prefecture': prefecture || '00',

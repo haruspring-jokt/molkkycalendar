@@ -152,7 +152,7 @@ function appendImmediateEventPostModal() {
             return;
         }
 
-        const prefecture = payload.prefecture === 'A0'
+        const prefecture = payload.prefecture === 'B0'
             ? '海外'
             : JajaConstants.prefectureList[payload.prefecture];
         if (!prefecture) {
@@ -322,7 +322,7 @@ function normalizeImmediateEventTime(value) {
 function getImmediatePrefectureCode(value) {
     const prefecture = String(value || '').trim();
     if (prefecture === '海外' || prefecture === '【海外】') {
-        return 'A0';
+        return 'B0';
     }
     const normalizedPrefecture = prefecture.replace(/[都道府県]$/, '');
     const match = Object.entries(JajaConstants.prefectureList)
@@ -463,8 +463,8 @@ function createImmediateEventPostFormFields() {
         { value: 'チーム', label: 'チーム' }
     ];
     const prefectureOptions = JajaConstants.areaSelects
-        .filter((area) => /^\d{2}$/.test(area.key) || area.key === 'A0')
-        .map((area) => ({ value: area.key, label: area.key === 'A0' ? '海外' : area.text }));
+        .filter((area) => /^\d{2}$/.test(area.key) || area.key === 'B0')
+        .map((area) => ({ value: area.key, label: area.key === 'B0' ? '海外' : area.text }));
     const defaultEventDate = getOneMonthFromToday();
 
     return `

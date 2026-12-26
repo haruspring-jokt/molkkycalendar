@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const commonSource = fs.readFileSync(path.join(__dirname, '..', 'script', 'script.js'), 'utf8');
+const constantsSource = fs.readFileSync(path.join(__dirname, '..', 'script', 'jaja_constants.js'), 'utf8');
 const listSource = fs.readFileSync(path.join(__dirname, '..', 'script', 'points', 'tournament', 'list.js'), 'utf8');
 
 function createPage(data) {
@@ -32,6 +33,7 @@ function createPage(data) {
                 return this;
             },
             html(value) { html = value; return this; },
+            text() { return this; },
             attr(name) { return name === 'data-events-target' ? 'tounament-list' : undefined; },
             on(event, delegate, handler) {
                 handlers[typeof delegate === 'string' ? delegate : `${selector}:${event}`] = handler || delegate;
@@ -42,9 +44,9 @@ function createPage(data) {
     };
     const context = {
         $, window: {}, console,
-        JajaConstants: { areaSelects: [], prefectureList: { '東京': '東京', '大阪': '大阪' } },
         localStorage: { getItem: () => '3' }
     };
+    vm.runInNewContext(constantsSource, context);
     vm.runInNewContext(commonSource, context);
     vm.runInNewContext(listSource, context);
     context.window.smoothScroll = target => { scrollTarget = target; };
@@ -66,7 +68,7 @@ const tournaments = [
 test('他の条件を反映したカレンダーから日本時間の日付を選び、選択を解除できる', async () => {
     const page = createPage(tournaments);
     Object.assign(page.values, {
-        '.filter-area': '東京',
+        '.filter-area': '13',
         'input[name="filter-play-type"]:checked': 'individual',
         '.filter-yearmonth': '2026-12',
         '.filter-series': 'a',
@@ -89,6 +91,24 @@ test('他の条件を反映したカレンダーから日本時間の日付を�
     page.handlers['.jaja-calendar-clear']();
     assert.deepEqual(page.displayed, ['東京A', '東京B', '翌日']);
     assert.match(page.html, /jaja-calendar-clear" disabled/);
+});
+
+test('海外のB0で海外大会だけを絞り込み、シーズンも適用する', async () => {
+    const page = createPage([
+        { event_name: '海外', event_date: '2026-12-20', prefecture: '海外', season: '2627' },
+        { event_name: '旧表記', event_date: '2026-12-21', prefecture: 'その他・海外', season: '2526' },
+        { event_name: '東京', event_date: '2026-12-22', prefecture: '東京', season: '2627' }
+    ]);
+    page.values['.filter-area'] = 'B0';
+    await page.context.updateTournamentList();
+    assert.deepEqual(page.displayed, ['海外', '旧表記']);
+    page.values['.filter-season'] = '2627';
+    await page.context.updateTournamentList();
+    assert.deepEqual(page.displayed, ['海外']);
+    assert.equal(vm.runInNewContext("JajaConstants.prefectureList.B0", page.context), '海外');
+    assert.equal(page.context.isEqualsPrefectureCodeAndName('A2', '東京'), true);
+    assert.equal(page.context.isEqualsPrefectureCodeAndName('13', '東京'), true);
+    assert.equal(page.context.isEqualsPrefectureCodeAndName('B0', '東京'), false);
 });
 
 test('月移動と今日、および日本時間の月・シーズン境界', async () => {

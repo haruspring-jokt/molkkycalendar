@@ -1357,6 +1357,16 @@ function fetchDefaultDateParam() {
     };
 }
 
+/** 保存済みの旧海外コードを移行して返す。 */
+function getStoredAreaFilter() {
+    const areaFilter = localStorage.getItem('areaFilter');
+    if (areaFilter === 'A0') {
+        localStorage.setItem('areaFilter', 'B0');
+        return 'B0';
+    }
+    return areaFilter;
+}
+
 /**
  * 都道府県フィルターの設定
  */
@@ -1367,8 +1377,8 @@ function createCommonAreaFilter() {
         $(".filter-area").append($("<option>").val(opt["key"]).text(opt["text"]));
     }
     // ローカルストレージにエリアフィルタ入力履歴がある場合、デフォルト値に設定する
-    if (localStorage.getItem('areaFilter')) {
-        const areaFilter = localStorage.getItem('areaFilter');
+    const areaFilter = getStoredAreaFilter();
+    if (areaFilter) {
         $(".filter-area").val(areaFilter);
     }
     areaFilterEvent();
@@ -1446,9 +1456,9 @@ function isEqualsPrefectureCodeAndName(code, name) {
         return true;
     }
     const normalizedName = normalizePrefectureName(name);
-    if (code.slice(0, 1) == 'A') {
-        var areaList = JajaConstants.areaList;
-        return areaList[code] && areaList[code].includes(normalizedName);
+    const areaList = JajaConstants.areaList;
+    if (areaList[code]) {
+        return areaList[code].includes(normalizedName);
     }
     var prefectureList = JajaConstants.prefectureList;
     return prefectureList[code] == normalizedName;

@@ -6,7 +6,7 @@ $(async function () {
 async function initSettingSimplePage() {
     createAreaFilter();
     initDateFilter();
-    const prefecture = localStorage.getItem('areaFilter');
+    const prefecture = getStoredAreaFilter();
     var dateParam = fetchDefaultDateParam();
     await fetchSimplePageEvents(true, {
         'prefecture': prefecture || '00',
